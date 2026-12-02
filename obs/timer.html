@@ -112,7 +112,7 @@
         display: flex;
         align-items: baseline;
         justify-content: flex-end;
-        column-gap: 0.25em;
+        column-gap: 0;
         width: 100%;
         min-height: 46px;
         margin-top: 4px;
@@ -130,10 +130,14 @@
 
     #deathMessage .message-number {
         display: inline-block;
-        width: 2.3ch;
-        flex: 0 0 2.3ch;
+        min-width: 2.3ch;
+        flex: 0 0 auto;
         text-align: right;
         font-variant-numeric: tabular-nums;
+    }
+
+    #deathMessage .message-suffix {
+        flex: 0 0 auto;
     }
 
     #totalMessages {
@@ -220,6 +224,7 @@ let judy7AnimationFinished = false;
 let revivalMessagesRemaining = null;
 let revivalMessageTimeout = null;
 let judy7FadeTimeout = null;
+let silenceTimerHidden = false; // новый флаг: скрыт ли таймер во время смерти
 
 const REVIVAL_MESSAGES_REQUIRED = 100;
 const REVIVAL_MESSAGE_DELAY = 10000;
@@ -290,7 +295,7 @@ function updateRevivalMessageText() {
         return;
     }
 
-    deathMessageLabel.textContent = "ВОСКРЕШЕНИЕ ДЖУДИ";
+    deathMessageLabel.textContent = "ВОСКРЕШЕНИЕ ДЖУДИ ";
     deathMessageNumber.textContent = `${getRevivalPercent()}%`;
     deathMessageSuffix.textContent = "";
 }
@@ -302,8 +307,6 @@ function updateTimer() {
 
     let color;
 
-    // Во время воскрешения таймер и надпись «ЧАТ МОЛЧИТ»
-    // остаются красными до получения всех 100 сообщений.
     if (deathSequenceStarted) {
         color = "#ff3434";
     } else if (elapsed < 60) {
@@ -321,24 +324,20 @@ function updateTimer() {
     timerElement.style.color = color;
     chatSilentLabel.style.color = color;
 
-    // Сначала обновляем состояние финальной сцены: на отметке 6 минут
-    // она запускается, и таймер остаётся видимым во время воскрешения.
     updateDeathMessage(elapsed);
 
-    // Во время воскрешения таймер и подпись не исчезают по достижении
-    // 6 минут. После нового сообщения они скрываются мгновенно.
-    const hideImmediately = deathSequenceStarted && elapsed < 10;
-
-    const opacityTransition = hideImmediately
-        ? "color 0.5s ease, opacity 0s"
-        : "color 0.5s ease, opacity 10s ease";
-
-    timerElement.style.transition = opacityTransition;
-    chatSilentLabel.style.transition = opacityTransition;
-
     let opacity;
+    let useInstant = false;
 
     if (deathSequenceStarted) {
+        if (silenceTimerHidden) {
+            opacity = "0";
+            useInstant = true;
+        } else {
+            opacity = "1";
+        }
+    } else {
+        silenceTimerHidden = false;
         if (elapsed < 10) {
             opacity = "0";
         } else if (elapsed < 20) {
@@ -346,13 +345,14 @@ function updateTimer() {
         } else {
             opacity = "1";
         }
-    } else if (elapsed < 10) {
-        opacity = "0";
-    } else if (elapsed < 20) {
-        opacity = ((elapsed - 10) / 10).toFixed(3);
-    } else {
-        opacity = "1";
     }
+
+    const opacityTransition = useInstant
+        ? "color 0.5s ease, opacity 0s"
+        : "color 0.5s ease, opacity 10s ease";
+
+    timerElement.style.transition = opacityTransition;
+    chatSilentLabel.style.transition = opacityTransition;
 
     timerElement.style.opacity = opacity;
     chatSilentLabel.style.opacity = opacity;
@@ -369,9 +369,9 @@ function updateDeathMessage(elapsed) {
     if (elapsed >= 300 && elapsed < 360) {
         const secondsRemaining = 360 - elapsed;
 
-        deathMessageLabel.textContent = "ДЖУДИ УМРЁТ ЧЕРЕЗ";
+        deathMessageLabel.textContent = "ДЖУДИ УМРЁТ ЧЕРЕЗ ";
         deathMessageNumber.textContent = secondsRemaining;
-        deathMessageSuffix.textContent = "СЕКУНД";
+        deathMessageSuffix.textContent = " СЕКУНД";
 
         deathMessageElement.style.opacity = "1";
         return;
@@ -394,6 +394,7 @@ function startDeathSequence() {
     deathSequenceStarted = true;
     judy7AnimationFinished = false;
     revivalMessagesRemaining = REVIVAL_MESSAGES_REQUIRED;
+    silenceTimerHidden = false;
 
     clearTimeout(revivalMessageTimeout);
 
@@ -404,8 +405,6 @@ function startDeathSequence() {
 
     scheduleRevivalMessageAppearance();
 
-    // Judy7 остаётся видимой 10 секунд.
-    // Затем плавно исчезает в течение следующих 10 секунд.
     judy7FadeTimeout = setTimeout(() => {
         judyImg1.style.transition = "opacity 10s ease";
         judyImg2.style.transition = "opacity 10s ease";
@@ -440,7 +439,6 @@ function showJudy7() {
     const img = activeImg === 1 ? judyImg1 : judyImg2;
     const other = activeImg === 1 ? judyImg2 : judyImg1;
 
-    // Отключаем переход: Judy7 появляется резко.
     other.style.transition = "none";
     other.style.opacity = "0";
 
@@ -580,6 +578,7 @@ function finishRevival() {
     deathSequenceStarted = false;
     judy7AnimationFinished = false;
     revivalMessagesRemaining = null;
+    silenceTimerHidden = false;
 
     deathMessageLabel.textContent = "";
     deathMessageNumber.textContent = "";
@@ -625,6 +624,16 @@ function processMessage(tags, username) {
 
     lastMessageTime = now;
     totalMessages++;
+
+    if (deathSequenceStarted) {
+        silenceTimerHidden = true;
+
+        // мгновенное скрытие
+        timerElement.style.transition = "none";
+        chatSilentLabel.style.transition = "none";
+        timerElement.style.opacity = "0";
+        chatSilentLabel.style.opacity = "0";
+    }
 
     if (deathSequenceStarted && revivalMessagesRemaining > 0) {
         revivalMessagesRemaining--;
