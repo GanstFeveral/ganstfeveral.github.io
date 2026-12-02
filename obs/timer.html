@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -102,6 +103,35 @@
         margin-top: 4px;
     }
 
+    #deathMessage {
+        font-size: 42px;
+        color: #ff3434;
+        text-align: right;
+        white-space: nowrap;
+        letter-spacing: 1px;
+        font-variant-numeric: tabular-nums;
+        margin-top: 4px;
+        line-height: 1.1;
+        min-height: 46.2px;
+        width: 100%;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.25em;
+    }
+
+    #deathMessage .message-label {
+        white-space: nowrap;
+    }
+
+    #deathMessage .message-number {
+        display: inline-block;
+        width: 2ch;
+        flex: 0 0 2ch;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
     #countdown1 {
         margin-top: 6px;
     }
@@ -133,6 +163,8 @@
         </div>
     </div>
 
+    <div id="deathMessage"></div>
+
     <div id="countdown1" class="countdown-line">0 ДНЕЙ</div>
     <div id="countdown2" class="countdown-line">0 ДНЕЙ</div>
 
@@ -151,14 +183,16 @@ const JUDY6 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.githu
 const JUDY3 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy3.png";
 const JUDY7 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy7.png";
 
-const TARGET_DATE_1 = new Date("2027-06-25T00:00:00+03:00"); // 25 июня 2027
-const TARGET_DATE_2 = new Date("2031-11-26T00:00:00+03:00"); // 26 ноября 2031
+const TARGET_DATE_1 = new Date("2027-06-25T00:00:00+03:00");
+const TARGET_DATE_2 = new Date("2031-11-26T00:00:00+03:00");
 
 const timerElement = document.getElementById("timer");
 const countdown1Element = document.getElementById("countdown1");
 const countdown2Element = document.getElementById("countdown2");
 const chatSilentLabel = document.getElementById("chatSilentLabel");
 const totalMessagesElement = document.getElementById("totalMessages");
+const deathMessageElement = document.getElementById("deathMessage");
+
 const judyImg1 = document.getElementById("judyImg1");
 const judyImg2 = document.getElementById("judyImg2");
 
@@ -174,6 +208,17 @@ let judy1Shown = false;
 let socket = null;
 let reconnectDelay = 2000;
 let receiveBuffer = "";
+
+// Игровая механика
+
+let imagesLocked = false;
+let revivalMessagesRemaining = null;
+let judy7Shown = false;
+let judy7FadeTimeout = null;
+
+// --------------------------------------------------
+// ФОРМАТИРОВАНИЕ ВРЕМЕНИ
+// --------------------------------------------------
 
 function formatTime(totalSeconds) {
     const hours = Math.floor(totalSeconds / 3600);
@@ -215,6 +260,10 @@ function getDaysLeft(targetDate) {
     return Math.floor(diff / 86400000);
 }
 
+// --------------------------------------------------
+// ОБРАТНЫЙ ОТСЧЁТ ДНЕЙ
+// --------------------------------------------------
+
 function updateCountdowns() {
     const days1 = getDaysLeft(TARGET_DATE_1);
     const days2 = getDaysLeft(TARGET_DATE_2);
@@ -223,12 +272,120 @@ function updateCountdowns() {
     countdown2Element.textContent = `${days2} ${getDaysWord(days2)}`;
 }
 
+// --------------------------------------------------
+// ИГРОВАЯ МЕХАНИКА
+// --------------------------------------------------
+
+function updateDeathMessage(elapsed) {
+
+    // Если Джуди уже умерла, показываем счётчик
+    // воскрешения независимо от таймера тишины.
+
+    if (imagesLocked) {
+
+        if (revivalMessagesRemaining > 0) {
+
+            deathMessageElement.innerHTML =
+                `<span class="message-label">ДЖУДИ ОЖИВЁТ ЧЕРЕЗ</span>` +
+                `<span class="message-number">${revivalMessagesRemaining}</span>` +
+                `<span class="message-label">СООБЩЕНИЙ</span>`;
+
+        } else {
+
+            deathMessageElement.innerHTML = "";
+        }
+
+        return;
+    }
+
+    // С пятой до шестой минуты идёт отсчёт смерти.
+
+    if (elapsed >= 300 && elapsed < 360) {
+
+        const secondsRemaining = Math.max(0, 360 - elapsed);
+
+        deathMessageElement.innerHTML =
+            `<span class="message-label">ДЖУДИ УМРЁТ ЧЕРЕЗ</span>` +
+            `<span class="message-number">${secondsRemaining}</span>`;
+
+        return;
+    }
+
+    // После шестой минуты запускаем игру.
+
+    if (elapsed >= 360) {
+
+        imagesLocked = true;
+        revivalMessagesRemaining = 10;
+
+        deathMessageElement.innerHTML =
+            `<span class="message-label">ДЖУДИ ОЖИВЁТ ЧЕРЕЗ</span>` +
+            `<span class="message-number">10</span>` +
+            `<span class="message-label">СООБЩЕНИЙ</span>`;
+
+        return;
+    }
+
+    deathMessageElement.innerHTML = "";
+}
+
+// --------------------------------------------------
+// ПОЯВЛЕНИЕ JUDY7 НА ШЕСТОЙ МИНУТЕ
+// --------------------------------------------------
+
+function showJudy7AndFade() {
+
+    if (judy7Shown) return;
+
+    judy7Shown = true;
+
+    const img = activeImg === 1 ? judyImg1 : judyImg2;
+    const other = activeImg === 1 ? judyImg2 : judyImg1;
+
+    other.style.transition = "none";
+    other.style.opacity = "0";
+
+    img.style.transition = "none";
+    img.src = JUDY7;
+    img.style.opacity = "1";
+
+    currentJudy = JUDY7;
+
+    // Через 10 секунд начинаем плавное исчезновение.
+
+    judy7FadeTimeout = setTimeout(() => {
+
+        img.style.transition = "opacity 10s ease";
+        img.style.opacity = "0";
+
+        setTimeout(() => {
+
+            img.style.transition = "none";
+            img.style.opacity = "0";
+            img.src = "";
+
+            currentJudy = null;
+
+            img.style.transition = "opacity 2s ease";
+            other.style.transition = "opacity 2s ease";
+
+        }, 10100);
+
+    }, 10000);
+}
+
+// --------------------------------------------------
+// ОСНОВНОЙ ТАЙМЕР
+// --------------------------------------------------
+
 function updateTimer() {
+
     const elapsed = Math.floor((Date.now() - lastMessageTime) / 1000);
 
     timerElement.textContent = formatTime(elapsed);
 
     let color;
+
     if (elapsed < 60) {
         color = "#36e36b";
     } else if (elapsed < 120) {
@@ -244,11 +401,14 @@ function updateTimer() {
     timerElement.style.color = color;
     chatSilentLabel.style.color = color;
 
+    // Плавное появление с 10-й до 20-й секунды.
+
     let opacity;
+
     if (elapsed < 10) {
         opacity = "0";
-    } else if (elapsed < 30) {
-        const progress = (elapsed - 10) / 20;
+    } else if (elapsed < 20) {
+        const progress = (elapsed - 10) / 10;
         opacity = progress.toFixed(3);
     } else {
         opacity = "1";
@@ -257,10 +417,28 @@ function updateTimer() {
     timerElement.style.opacity = opacity;
     chatSilentLabel.style.opacity = opacity;
 
+    updateDeathMessage(elapsed);
+
     updateJudy(elapsed, opacity);
 }
 
+// --------------------------------------------------
+// УПРАВЛЕНИЕ КАРТИНКАМИ ДЖУДИ
+// --------------------------------------------------
+
 function updateJudy(elapsed, baseOpacity) {
+
+    // После смерти Джуди обычные картинки заблокированы.
+
+    if (imagesLocked) {
+
+        if (elapsed >= 360 && !judy7Shown) {
+            showJudy7AndFade();
+        }
+
+        return;
+    }
+
     if (elapsed < 2) {
         hideJudyImmediately();
         judy1Shown = false;
@@ -279,15 +457,20 @@ function updateJudy(elapsed, baseOpacity) {
         targetSrc = JUDY4;
     } else if (elapsed < 300) {
         targetSrc = JUDY6;
-    } else if (elapsed < 600) {
+    } else if (elapsed < 360) {
         targetSrc = JUDY3;
-    } else {
-        targetSrc = JUDY7;
     }
 
     if (targetSrc !== currentJudy) {
+
         const isFirstJudy1 = (targetSrc === JUDY1 && !judy1Shown);
+
         currentJudy = targetSrc;
+
+        if (targetSrc === null) {
+            hideJudyImmediately();
+            return;
+        }
 
         if (isFirstJudy1) {
             showJudyDirectly(targetSrc);
@@ -298,30 +481,45 @@ function updateJudy(elapsed, baseOpacity) {
     }
 
     const visibleImg = activeImg === 1 ? judyImg1 : judyImg2;
+
     if (elapsed < 30 && currentJudy === JUDY1) {
         visibleImg.style.opacity = baseOpacity;
-    } else if (currentJudy && elapsed >= 30) {
+    } else if (currentJudy && elapsed >= 20) {
         visibleImg.style.opacity = "1";
     }
 }
 
+// --------------------------------------------------
+// СКРЫТИЕ КАРТИНОК
+// --------------------------------------------------
+
 function hideJudyImmediately() {
+
     judyImg1.style.transition = "none";
     judyImg2.style.transition = "none";
+
     judyImg1.style.opacity = "0";
     judyImg2.style.opacity = "0";
+
     currentJudy = null;
+
     setTimeout(() => {
         judyImg1.style.transition = "opacity 2s ease";
         judyImg2.style.transition = "opacity 2s ease";
     }, 50);
 }
 
+// --------------------------------------------------
+// ПЕРВОЕ ПОЯВЛЕНИЕ JUDY1
+// --------------------------------------------------
+
 function showJudyDirectly(src) {
+
     const img = activeImg === 1 ? judyImg1 : judyImg2;
     const other = activeImg === 1 ? judyImg2 : judyImg1;
 
     other.style.opacity = "0";
+
     img.src = src;
     img.style.transition = "none";
     img.style.opacity = "0";
@@ -331,7 +529,12 @@ function showJudyDirectly(src) {
     img.style.transition = "opacity 2s ease";
 }
 
+// --------------------------------------------------
+// ПЛАВНАЯ СМЕНА КАРТИНОК
+// --------------------------------------------------
+
 function crossfadeJudy(src) {
+
     const nextImg = activeImg === 1 ? judyImg2 : judyImg1;
     const currentImg = activeImg === 1 ? judyImg1 : judyImg2;
 
@@ -339,17 +542,25 @@ function crossfadeJudy(src) {
     nextImg.style.opacity = "0";
 
     setTimeout(() => {
+
         nextImg.style.opacity = "1";
         currentImg.style.opacity = "0";
+
         activeImg = activeImg === 1 ? 2 : 1;
+
     }, 50);
 }
+
+// --------------------------------------------------
+// СЧЁТЧИК СООБЩЕНИЙ
+// --------------------------------------------------
 
 function updateTotal() {
     totalMessagesElement.textContent = `+${totalMessages}`;
 }
 
 function triggerTotalFade() {
+
     if (totalFadeTimeout) clearTimeout(totalFadeTimeout);
 
     totalMessagesElement.style.transition = "none";
@@ -361,17 +572,79 @@ function triggerTotalFade() {
     totalMessagesElement.style.opacity = "1";
 
     totalFadeTimeout = setTimeout(() => {
+
         totalMessagesElement.style.transition = "opacity 9.5s ease";
         totalMessagesElement.style.opacity = "0";
+
     }, 500);
 }
 
+// --------------------------------------------------
+// ОБРАБОТКА НОВОГО СООБЩЕНИЯ
+// --------------------------------------------------
+
 function processMessage(tags, username) {
+
+    // Проверяем, не наступила ли шестая минута
+    // до получения текущего сообщения.
+    // Это защищает от потери игрового счётчика,
+    // если сообщение пришло между обновлениями таймера.
+
+    const silenceBeforeMessage =
+        Math.floor((Date.now() - lastMessageTime) / 1000);
+
+    if (!imagesLocked && silenceBeforeMessage >= 360) {
+
+        imagesLocked = true;
+        revivalMessagesRemaining = 10;
+    }
+
+    // Сбрасываем таймер тишины.
+
     lastMessageTime = Date.now();
 
     totalMessages++;
 
+    // Уменьшаем счётчик воскрешения только тогда,
+    // когда Джуди уже заблокирована.
+
+    if (imagesLocked && revivalMessagesRemaining > 0) {
+
+        revivalMessagesRemaining--;
+
+        // Разблокировка происходит исключительно
+        // после десятого сообщения.
+
+        if (revivalMessagesRemaining === 0) {
+
+            imagesLocked = false;
+
+            judy7Shown = false;
+
+            if (judy7FadeTimeout) {
+                clearTimeout(judy7FadeTimeout);
+                judy7FadeTimeout = null;
+            }
+
+            // Убираем старые картинки.
+
+            judyImg1.style.transition = "none";
+            judyImg2.style.transition = "none";
+
+            judyImg1.style.opacity = "0";
+            judyImg2.style.opacity = "0";
+
+            currentJudy = null;
+
+            setTimeout(() => {
+                judyImg1.style.transition = "opacity 2s ease";
+                judyImg2.style.transition = "opacity 2s ease";
+            }, 50);
+        }
+    }
+
     hideJudyImmediately();
+
     judy1Shown = false;
 
     updateTimer();
@@ -379,15 +652,24 @@ function processMessage(tags, username) {
     triggerTotalFade();
 }
 
+// --------------------------------------------------
+// ОБРАБОТКА IRC TAGS
+// --------------------------------------------------
+
 function parseTags(rawTags) {
+
     const tags = {};
 
     rawTags.split(";").forEach(tag => {
+
         const separatorIndex = tag.indexOf("=");
 
         if (separatorIndex === -1) {
+
             tags[tag] = "";
+
         } else {
+
             const key = tag.substring(0, separatorIndex);
             const value = tag.substring(separatorIndex + 1);
 
@@ -403,17 +685,25 @@ function parseTags(rawTags) {
     return tags;
 }
 
+// --------------------------------------------------
+// ПОЛУЧЕНИЕ СООБЩЕНИЙ TWITCH
+// --------------------------------------------------
+
 function handleIRCMessage(message) {
+
     if (message.startsWith("PING")) {
+
         if (socket && socket.readyState === WebSocket.OPEN) {
             socket.send("PONG :tmi.twitch.tv");
         }
+
         return;
     }
 
     let tags = {};
 
     if (message.startsWith("@")) {
+
         const spaceIndex = message.indexOf(" ");
 
         if (spaceIndex === -1) return;
@@ -425,15 +715,23 @@ function handleIRCMessage(message) {
     const match = message.match(/^:([^!]+)!.* PRIVMSG #[^ ]+ :/);
 
     if (match) {
+
         const username = match[1];
+
         processMessage(tags, username);
     }
 }
 
+// --------------------------------------------------
+// ПОДКЛЮЧЕНИЕ К TWITCH IRC
+// --------------------------------------------------
+
 function connectToChat() {
+
     socket = new WebSocket("wss://irc-ws.chat.twitch.tv:443");
 
     socket.onopen = () => {
+
         console.log("Подключение к Twitch IRC установлено");
 
         reconnectDelay = 2000;
@@ -448,12 +746,14 @@ function connectToChat() {
     };
 
     socket.onmessage = event => {
+
         receiveBuffer += event.data;
 
         const messages = receiveBuffer.split("\r\n");
         receiveBuffer = messages.pop();
 
         messages.forEach(message => {
+
             if (message.length > 0) {
                 handleIRCMessage(message);
             }
@@ -465,6 +765,7 @@ function connectToChat() {
     };
 
     socket.onclose = () => {
+
         console.log(`Соединение закрыто. Повторное подключение через ${reconnectDelay / 1000} сек.`);
 
         setTimeout(connectToChat, reconnectDelay);
@@ -473,9 +774,15 @@ function connectToChat() {
     };
 }
 
+// --------------------------------------------------
+// ЗАПУСК
+// --------------------------------------------------
+
 setInterval(() => {
+
     updateTimer();
     updateCountdowns();
+
 }, 1000);
 
 updateTimer();
@@ -484,6 +791,7 @@ updateTotal();
 triggerTotalFade();
 
 connectToChat();
+
 </script>
 
 </body>
