@@ -130,8 +130,8 @@
 
     #deathMessage .message-number {
         display: inline-block;
-        width: 4ch;
-        flex: 0 0 4ch;
+        width: 2.3ch;
+        flex: 0 0 2.3ch;
         text-align: right;
         font-variant-numeric: tabular-nums;
     }
@@ -169,6 +169,7 @@
     <div id="deathMessage">
         <span class="message-label"></span>
         <span class="message-number"></span>
+        <span class="message-suffix"></span>
     </div>
 
     <div id="totalMessages">+0</div>
@@ -197,6 +198,7 @@ const totalMessagesElement = document.getElementById("totalMessages");
 const deathMessageElement = document.getElementById("deathMessage");
 const deathMessageLabel = deathMessageElement.querySelector(".message-label");
 const deathMessageNumber = deathMessageElement.querySelector(".message-number");
+const deathMessageSuffix = deathMessageElement.querySelector(".message-suffix");
 
 const judyImg1 = document.getElementById("judyImg1");
 const judyImg2 = document.getElementById("judyImg2");
@@ -284,11 +286,13 @@ function updateRevivalMessageText() {
     if (revivalMessagesRemaining === null || revivalMessagesRemaining <= 0) {
         deathMessageLabel.textContent = "";
         deathMessageNumber.textContent = "";
+        deathMessageSuffix.textContent = "";
         return;
     }
 
     deathMessageLabel.textContent = "ВОСКРЕШЕНИЕ ДЖУДИ ";
     deathMessageNumber.textContent = `${getRevivalPercent()}%`;
+    deathMessageSuffix.textContent = "";
 }
 
 function updateTimer() {
@@ -313,9 +317,18 @@ function updateTimer() {
     timerElement.style.color = color;
     chatSilentLabel.style.color = color;
 
+    // После 6 минут таймер и надпись скрываются мгновенно.
+    // До этого момента сохраняется плавное появление за 10 секунд.
+    const opacityTransition = elapsed >= 360
+        ? "color 0.5s ease, opacity 0s"
+        : "color 0.5s ease, opacity 10s ease";
+
+    timerElement.style.transition = opacityTransition;
+    chatSilentLabel.style.transition = opacityTransition;
+
     let opacity;
 
-    if (elapsed < 10) {
+    if (elapsed >= 360 || elapsed < 10) {
         opacity = "0";
     } else if (elapsed < 20) {
         opacity = ((elapsed - 10) / 10).toFixed(3);
@@ -341,6 +354,7 @@ function updateDeathMessage(elapsed) {
 
         deathMessageLabel.textContent = "ДЖУДИ УМРЁТ ЧЕРЕЗ ";
         deathMessageNumber.textContent = secondsRemaining;
+        deathMessageSuffix.textContent = " СЕКУНД";
 
         deathMessageElement.style.opacity = "1";
         return;
@@ -348,6 +362,7 @@ function updateDeathMessage(elapsed) {
 
     deathMessageLabel.textContent = "";
     deathMessageNumber.textContent = "";
+    deathMessageSuffix.textContent = "";
 
     deathMessageElement.style.opacity = "0";
 
@@ -551,6 +566,7 @@ function finishRevival() {
 
     deathMessageLabel.textContent = "";
     deathMessageNumber.textContent = "";
+    deathMessageSuffix.textContent = "";
 
     deathMessageElement.style.transition = "none";
     deathMessageElement.style.opacity = "0";
@@ -603,6 +619,7 @@ function processMessage(tags, username) {
 
             deathMessageLabel.textContent = "";
             deathMessageNumber.textContent = "";
+            deathMessageSuffix.textContent = "";
 
             deathMessageElement.style.opacity = "0";
 
