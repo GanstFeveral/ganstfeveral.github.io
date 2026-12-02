@@ -54,8 +54,7 @@
         white-space: nowrap;
         line-height: 1.1;
         text-shadow: none;
-        opacity: 0;
-        transition: color 0.5s ease, opacity 10s ease;
+        transition: color 0.5s ease, opacity 0.5s ease;
     }
 
     #timer {
@@ -71,8 +70,7 @@
         font-variant-numeric: tabular-nums;
         font-feature-settings: "tnum";
         color: #36e36b;
-        opacity: 0;
-        transition: color 0.5s ease, opacity 10s ease;
+        transition: color 0.5s ease, opacity 0.5s ease;
     }
 
     #judyContainer {
@@ -108,38 +106,6 @@
         margin-top: 6px;
     }
 
-    #deathMessage {
-        display: flex;
-        align-items: baseline;
-        justify-content: flex-end;
-        column-gap: 0;
-        width: 100%;
-        min-height: 46px;
-        margin-top: 4px;
-        color: #ff3434;
-        font-size: 32px;
-        line-height: 1.2;
-        white-space: nowrap;
-        opacity: 0;
-        transition: opacity 10s ease;
-    }
-
-    #deathMessage .message-label {
-        flex: 0 0 auto;
-    }
-
-    #deathMessage .message-number {
-        display: inline-block;
-        min-width: 2.3ch;
-        flex: 0 0 auto;
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-    }
-
-    #deathMessage .message-suffix {
-        flex: 0 0 auto;
-    }
-
     #totalMessages {
         color: #f54a6d;
         font-size: 42px;
@@ -170,12 +136,6 @@
     <div id="countdown1" class="countdown-line">0 ДНЕЙ</div>
     <div id="countdown2" class="countdown-line">0 ДНЕЙ</div>
 
-    <div id="deathMessage">
-        <span class="message-label"></span>
-        <span class="message-number"></span>
-        <span class="message-suffix"></span>
-    </div>
-
     <div id="totalMessages">+0</div>
 
 </div>
@@ -191,23 +151,19 @@ const JUDY6 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.githu
 const JUDY3 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy3.png";
 const JUDY7 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy7.png";
 
-const TARGET_DATE_1 = new Date("2027-06-25T00:00:00+03:00");
-const TARGET_DATE_2 = new Date("2031-11-26T00:00:00+03:00");
+const TARGET_DATE_1 = new Date("2027-06-25T00:00:00+03:00"); // 25 июня 2027
+const TARGET_DATE_2 = new Date("2031-11-26T00:00:00+03:00"); // 26 ноября 2031
 
 const timerElement = document.getElementById("timer");
 const countdown1Element = document.getElementById("countdown1");
 const countdown2Element = document.getElementById("countdown2");
 const chatSilentLabel = document.getElementById("chatSilentLabel");
 const totalMessagesElement = document.getElementById("totalMessages");
-const deathMessageElement = document.getElementById("deathMessage");
-const deathMessageLabel = deathMessageElement.querySelector(".message-label");
-const deathMessageNumber = deathMessageElement.querySelector(".message-number");
-const deathMessageSuffix = deathMessageElement.querySelector(".message-suffix");
-
 const judyImg1 = document.getElementById("judyImg1");
 const judyImg2 = document.getElementById("judyImg2");
 
 let lastMessageTime = Date.now();
+
 let totalMessages = 0;
 
 let totalFadeTimeout = null;
@@ -218,17 +174,6 @@ let judy1Shown = false;
 let socket = null;
 let reconnectDelay = 2000;
 let receiveBuffer = "";
-
-let deathSequenceStarted = false;
-let judy7AnimationFinished = false;
-let revivalMessagesRemaining = null;
-let revivalMessageTimeout = null;
-let judy7FadeTimeout = null;
-let silenceTimerHidden = false; // новый флаг: скрыт ли таймер во время смерти
-
-const REVIVAL_MESSAGES_REQUIRED = 100;
-const REVIVAL_MESSAGE_DELAY = 10000;
-const REVIVAL_MESSAGE_FADE_DURATION = 10000;
 
 function formatTime(totalSeconds) {
     const hours = Math.floor(totalSeconds / 3600);
@@ -278,38 +223,13 @@ function updateCountdowns() {
     countdown2Element.textContent = `${days2} ${getDaysWord(days2)}`;
 }
 
-function getRevivalPercent() {
-    if (revivalMessagesRemaining === null) return 0;
-
-    return Math.round(
-        ((REVIVAL_MESSAGES_REQUIRED - revivalMessagesRemaining) /
-        REVIVAL_MESSAGES_REQUIRED) * 100
-    );
-}
-
-function updateRevivalMessageText() {
-    if (revivalMessagesRemaining === null || revivalMessagesRemaining <= 0) {
-        deathMessageLabel.textContent = "";
-        deathMessageNumber.textContent = "";
-        deathMessageSuffix.textContent = "";
-        return;
-    }
-
-    deathMessageLabel.textContent = "ВОСКРЕШЕНИЕ ДЖУДИ ";
-    deathMessageNumber.textContent = `${getRevivalPercent()}%`;
-    deathMessageSuffix.textContent = "";
-}
-
 function updateTimer() {
     const elapsed = Math.floor((Date.now() - lastMessageTime) / 1000);
 
     timerElement.textContent = formatTime(elapsed);
 
     let color;
-
-    if (deathSequenceStarted) {
-        color = "#ff3434";
-    } else if (elapsed < 60) {
+    if (elapsed < 60) {
         color = "#36e36b";
     } else if (elapsed < 120) {
         color = "#c8dc43";
@@ -324,35 +244,15 @@ function updateTimer() {
     timerElement.style.color = color;
     chatSilentLabel.style.color = color;
 
-    updateDeathMessage(elapsed);
-
     let opacity;
-    let useInstant = false;
-
-    if (deathSequenceStarted) {
-        if (silenceTimerHidden) {
-            opacity = "0";
-            useInstant = true;
-        } else {
-            opacity = "1";
-        }
+    if (elapsed < 10) {
+        opacity = "0";
+    } else if (elapsed < 30) {
+        const progress = (elapsed - 10) / 20;
+        opacity = progress.toFixed(3);
     } else {
-        silenceTimerHidden = false;
-        if (elapsed < 10) {
-            opacity = "0";
-        } else if (elapsed < 20) {
-            opacity = ((elapsed - 10) / 10).toFixed(3);
-        } else {
-            opacity = "1";
-        }
+        opacity = "1";
     }
-
-    const opacityTransition = useInstant
-        ? "color 0.5s ease, opacity 0s"
-        : "color 0.5s ease, opacity 10s ease";
-
-    timerElement.style.transition = opacityTransition;
-    chatSilentLabel.style.transition = opacityTransition;
 
     timerElement.style.opacity = opacity;
     chatSilentLabel.style.opacity = opacity;
@@ -360,123 +260,7 @@ function updateTimer() {
     updateJudy(elapsed, opacity);
 }
 
-function updateDeathMessage(elapsed) {
-    if (deathSequenceStarted) {
-        updateRevivalMessageText();
-        return;
-    }
-
-    if (elapsed >= 300 && elapsed < 360) {
-        const secondsRemaining = 360 - elapsed;
-
-        deathMessageLabel.textContent = "ДЖУДИ УМРЁТ ЧЕРЕЗ ";
-        deathMessageNumber.textContent = secondsRemaining;
-        deathMessageSuffix.textContent = " СЕКУНД";
-
-        deathMessageElement.style.opacity = "1";
-        return;
-    }
-
-    deathMessageLabel.textContent = "";
-    deathMessageNumber.textContent = "";
-    deathMessageSuffix.textContent = "";
-
-    deathMessageElement.style.opacity = "0";
-
-    if (elapsed >= 360 && !deathSequenceStarted) {
-        startDeathSequence();
-    }
-}
-
-function startDeathSequence() {
-    if (deathSequenceStarted) return;
-
-    deathSequenceStarted = true;
-    judy7AnimationFinished = false;
-    revivalMessagesRemaining = REVIVAL_MESSAGES_REQUIRED;
-    silenceTimerHidden = false;
-
-    clearTimeout(revivalMessageTimeout);
-
-    hideJudyImmediately();
-    judy1Shown = false;
-
-    showJudy7();
-
-    scheduleRevivalMessageAppearance();
-
-    judy7FadeTimeout = setTimeout(() => {
-        judyImg1.style.transition = "opacity 10s ease";
-        judyImg2.style.transition = "opacity 10s ease";
-
-        judyImg1.style.opacity = "0";
-        judyImg2.style.opacity = "0";
-
-        judy7FadeTimeout = setTimeout(() => {
-            judyImg1.style.transition = "none";
-            judyImg2.style.transition = "none";
-
-            judyImg1.style.opacity = "0";
-            judyImg2.style.opacity = "0";
-
-            judyImg1.src = "";
-            judyImg2.src = "";
-
-            judyImg1.style.transition = "opacity 2s ease";
-            judyImg2.style.transition = "opacity 2s ease";
-
-            currentJudy = null;
-            judy7AnimationFinished = true;
-
-            if (revivalMessagesRemaining === 0) {
-                finishRevival();
-            }
-        }, 10000);
-    }, 10000);
-}
-
-function showJudy7() {
-    const img = activeImg === 1 ? judyImg1 : judyImg2;
-    const other = activeImg === 1 ? judyImg2 : judyImg1;
-
-    other.style.transition = "none";
-    other.style.opacity = "0";
-
-    img.style.transition = "none";
-    img.style.opacity = "0";
-    img.src = JUDY7;
-
-    void img.offsetWidth;
-
-    img.style.opacity = "1";
-
-    currentJudy = JUDY7;
-}
-
-function scheduleRevivalMessageAppearance() {
-    clearTimeout(revivalMessageTimeout);
-
-    deathMessageElement.style.transition = "none";
-    deathMessageElement.style.opacity = "0";
-
-    void deathMessageElement.offsetWidth;
-
-    deathMessageElement.style.transition =
-        `opacity ${REVIVAL_MESSAGE_FADE_DURATION / 1000}s ease`;
-
-    if (revivalMessagesRemaining <= 0) return;
-
-    revivalMessageTimeout = setTimeout(() => {
-        if (!deathSequenceStarted || revivalMessagesRemaining <= 0) return;
-
-        updateRevivalMessageText();
-        deathMessageElement.style.opacity = "1";
-    }, REVIVAL_MESSAGE_DELAY);
-}
-
 function updateJudy(elapsed, baseOpacity) {
-    if (deathSequenceStarted) return;
-
     if (elapsed < 2) {
         hideJudyImmediately();
         judy1Shown = false;
@@ -495,18 +279,14 @@ function updateJudy(elapsed, baseOpacity) {
         targetSrc = JUDY4;
     } else if (elapsed < 300) {
         targetSrc = JUDY6;
-    } else if (elapsed < 360) {
+    } else if (elapsed < 600) {
         targetSrc = JUDY3;
-    }
-
-    if (!targetSrc) {
-        hideJudyImmediately();
-        return;
+    } else {
+        targetSrc = JUDY7;
     }
 
     if (targetSrc !== currentJudy) {
         const isFirstJudy1 = (targetSrc === JUDY1 && !judy1Shown);
-
         currentJudy = targetSrc;
 
         if (isFirstJudy1) {
@@ -518,10 +298,9 @@ function updateJudy(elapsed, baseOpacity) {
     }
 
     const visibleImg = activeImg === 1 ? judyImg1 : judyImg2;
-
-    if (elapsed < 20 && currentJudy === JUDY1) {
+    if (elapsed < 30 && currentJudy === JUDY1) {
         visibleImg.style.opacity = baseOpacity;
-    } else if (currentJudy) {
+    } else if (currentJudy && elapsed >= 30) {
         visibleImg.style.opacity = "1";
     }
 }
@@ -529,12 +308,9 @@ function updateJudy(elapsed, baseOpacity) {
 function hideJudyImmediately() {
     judyImg1.style.transition = "none";
     judyImg2.style.transition = "none";
-
     judyImg1.style.opacity = "0";
     judyImg2.style.opacity = "0";
-
     currentJudy = null;
-
     setTimeout(() => {
         judyImg1.style.transition = "opacity 2s ease";
         judyImg2.style.transition = "opacity 2s ease";
@@ -546,7 +322,6 @@ function showJudyDirectly(src) {
     const other = activeImg === 1 ? judyImg2 : judyImg1;
 
     other.style.opacity = "0";
-
     img.src = src;
     img.style.transition = "none";
     img.style.opacity = "0";
@@ -566,31 +341,8 @@ function crossfadeJudy(src) {
     setTimeout(() => {
         nextImg.style.opacity = "1";
         currentImg.style.opacity = "0";
-
         activeImg = activeImg === 1 ? 2 : 1;
     }, 50);
-}
-
-function finishRevival() {
-    clearTimeout(revivalMessageTimeout);
-    clearTimeout(judy7FadeTimeout);
-
-    deathSequenceStarted = false;
-    judy7AnimationFinished = false;
-    revivalMessagesRemaining = null;
-    silenceTimerHidden = false;
-
-    deathMessageLabel.textContent = "";
-    deathMessageNumber.textContent = "";
-    deathMessageSuffix.textContent = "";
-
-    deathMessageElement.style.transition = "none";
-    deathMessageElement.style.opacity = "0";
-
-    hideJudyImmediately();
-    judy1Shown = false;
-
-    updateTimer();
 }
 
 function updateTotal() {
@@ -615,52 +367,12 @@ function triggerTotalFade() {
 }
 
 function processMessage(tags, username) {
-    const now = Date.now();
-    const silenceBeforeMessage = Math.floor((now - lastMessageTime) / 1000);
+    lastMessageTime = Date.now();
 
-    if (!deathSequenceStarted && silenceBeforeMessage >= 360) {
-        startDeathSequence();
-    }
-
-    lastMessageTime = now;
     totalMessages++;
 
-    if (deathSequenceStarted) {
-        silenceTimerHidden = true;
-
-        // мгновенное скрытие
-        timerElement.style.transition = "none";
-        chatSilentLabel.style.transition = "none";
-        timerElement.style.opacity = "0";
-        chatSilentLabel.style.opacity = "0";
-    }
-
-    if (deathSequenceStarted && revivalMessagesRemaining > 0) {
-        revivalMessagesRemaining--;
-
-        updateRevivalMessageText();
-
-        if (revivalMessagesRemaining === 0) {
-            clearTimeout(revivalMessageTimeout);
-
-            deathMessageLabel.textContent = "";
-            deathMessageNumber.textContent = "";
-            deathMessageSuffix.textContent = "";
-
-            deathMessageElement.style.opacity = "0";
-
-            if (judy7AnimationFinished) {
-                finishRevival();
-            }
-        } else {
-            scheduleRevivalMessageAppearance();
-        }
-    }
-
-    if (!deathSequenceStarted) {
-        hideJudyImmediately();
-        judy1Shown = false;
-    }
+    hideJudyImmediately();
+    judy1Shown = false;
 
     updateTimer();
     updateTotal();
@@ -696,7 +408,6 @@ function handleIRCMessage(message) {
         if (socket && socket.readyState === WebSocket.OPEN) {
             socket.send("PONG :tmi.twitch.tv");
         }
-
         return;
     }
 
