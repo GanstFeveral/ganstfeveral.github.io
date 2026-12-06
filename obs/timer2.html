@@ -1,0 +1,749 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
+
+<title>Twitch Stream Timer</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        font-family: 'Russo One', sans-serif;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-end;
+        overflow: hidden;
+    }
+
+    #container {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: flex-start;
+        text-align: right;
+        padding: 10px 10px 0 0;
+        width: 100%;
+    }
+
+    .silent-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        margin-bottom: 4px;
+    }
+
+    .timer-block {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    #chatSilentLabel {
+        color: white;
+        font-size: 48px;
+        margin-top: 4px;
+        white-space: nowrap;
+        line-height: 1.1;
+        text-shadow: none;
+        opacity: 0;
+        transition: color 0.5s ease, opacity 10s ease;
+    }
+
+    #timer {
+        display: inline-block;
+        width: 390px;
+        text-align: right;
+        font-size: 72px;
+        font-weight: normal;
+        letter-spacing: 2px;
+        white-space: nowrap;
+        line-height: 1.1;
+        text-shadow: none;
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum";
+        color: #36e36b;
+        opacity: 0;
+        transition: color 0.5s ease, opacity 10s ease;
+    }
+
+    #judyContainer {
+        position: relative;
+        width: 114px;
+        height: 114px;
+        margin-right: -30px;
+        flex-shrink: 0;
+    }
+
+    #judyContainer img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0;
+        transition: opacity 2s ease;
+    }
+
+    .countdown-line {
+        font-size: 42px;
+        color: #0384fc;
+        text-align: right;
+        white-space: nowrap;
+        letter-spacing: 1px;
+        font-variant-numeric: tabular-nums;
+        margin-top: 4px;
+    }
+
+    #countdown1 {
+        margin-top: 6px;
+    }
+
+    #deathMessage {
+        display: flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        width: 100%;
+        min-height: 46px;
+        margin-top: 4px;
+        color: #ff3434;
+        font-size: 32px;
+        line-height: 1.2;
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity 10s ease;
+    }
+
+    #deathMessage .message-label {
+        flex: 0 0 auto;
+    }
+
+    #deathMessage .message-number {
+        display: inline-block;
+        width: 3ch;
+        flex: 0 0 3ch;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    #totalMessages {
+        color: #f54a6d;
+        font-size: 42px;
+        text-align: right;
+        margin: 6px 0 0 0;
+        line-height: 1.1;
+        opacity: 0;
+    }
+</style>
+</head>
+
+<body>
+
+<div id="container">
+
+    <div class="silent-row">
+        <div id="judyContainer">
+            <img id="judyImg1" alt="">
+            <img id="judyImg2" alt="">
+        </div>
+
+        <div class="timer-block">
+            <div id="timer">00:00:00</div>
+            <span id="chatSilentLabel">ЧАТ МОЛЧИТ</span>
+        </div>
+    </div>
+
+    <div id="countdown1" class="countdown-line">0 ДНЕЙ</div>
+    <div id="countdown2" class="countdown-line">0 ДНЕЙ</div>
+
+    <div id="deathMessage">
+        <span class="message-label"></span>
+        <span class="message-number"></span>
+    </div>
+
+    <div id="totalMessages">+0</div>
+
+</div>
+
+<script>
+const CHANNEL = "ganstfeveral";
+
+const JUDY1 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy1.png";
+const JUDY2 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy2.png";
+const JUDY5 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy5.png";
+const JUDY4 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy4.png";
+const JUDY6 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy6.png";
+const JUDY3 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy3.png";
+const JUDY7 = "https://raw.githubusercontent.com/GanstFeveral/ganstfeveral.github.io/refs/heads/master/obs/judy7.png";
+
+const TARGET_DATE_1 = new Date("2027-06-25T00:00:00+03:00");
+const TARGET_DATE_2 = new Date("2031-11-26T00:00:00+03:00");
+
+const timerElement = document.getElementById("timer");
+const countdown1Element = document.getElementById("countdown1");
+const countdown2Element = document.getElementById("countdown2");
+const chatSilentLabel = document.getElementById("chatSilentLabel");
+const totalMessagesElement = document.getElementById("totalMessages");
+const deathMessageElement = document.getElementById("deathMessage");
+const deathMessageLabel = deathMessageElement.querySelector(".message-label");
+const deathMessageNumber = deathMessageElement.querySelector(".message-number");
+
+const judyImg1 = document.getElementById("judyImg1");
+const judyImg2 = document.getElementById("judyImg2");
+
+let lastMessageTime = Date.now();
+let totalMessages = 0;
+
+let totalFadeTimeout = null;
+let currentJudy = null;
+let activeImg = 1;
+let judy1Shown = false;
+
+let socket = null;
+let reconnectDelay = 2000;
+let receiveBuffer = "";
+
+// Состояние финальной сцены и возвращения Джуди
+let deathSequenceStarted = false;
+let judy7AnimationFinished = false;
+let revivalMessagesRemaining = null;
+let revivalMessageTimeout = null;
+let judy7FadeTimeout = null;
+
+// Сколько сообщений нужно для возвращения Джуди
+const REVIVAL_MESSAGES_REQUIRED = 100;
+
+// Появление и исчезновение текста о возвращении Джуди
+const REVIVAL_MESSAGE_DELAY = 10000;
+const REVIVAL_MESSAGE_FADE_DURATION = 10000;
+
+function formatTime(totalSeconds) {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    return [
+        String(hours).padStart(2, "0"),
+        String(minutes).padStart(2, "0"),
+        String(seconds).padStart(2, "0")
+    ].join(":");
+}
+
+function getDaysWord(days) {
+    const lastDigit = days % 10;
+    const lastTwoDigits = days % 100;
+
+    if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
+        return "ДНЕЙ";
+    }
+
+    if (lastDigit === 1) {
+        return "ДЕНЬ";
+    }
+
+    if (lastDigit >= 2 && lastDigit <= 4) {
+        return "ДНЯ";
+    }
+
+    return "ДНЕЙ";
+}
+
+function getDaysLeft(targetDate) {
+    const now = new Date();
+    const diff = targetDate - now;
+
+    if (diff <= 0) return 0;
+
+    return Math.floor(diff / 86400000);
+}
+
+function updateCountdowns() {
+    const days1 = getDaysLeft(TARGET_DATE_1);
+    const days2 = getDaysLeft(TARGET_DATE_2);
+
+    countdown1Element.textContent = `${days1} ${getDaysWord(days1)}`;
+    countdown2Element.textContent = `${days2} ${getDaysWord(days2)}`;
+}
+
+function updateTimer() {
+    const elapsed = Math.floor((Date.now() - lastMessageTime) / 1000);
+
+    timerElement.textContent = formatTime(elapsed);
+
+    let color;
+
+    if (elapsed < 60) {
+        color = "#36e36b";
+    } else if (elapsed < 120) {
+        color = "#c8dc43";
+    } else if (elapsed < 180) {
+        color = "#ffe600";
+    } else if (elapsed < 240) {
+        color = "#ff981c";
+    } else {
+        color = "#ff3434";
+    }
+
+    timerElement.style.color = color;
+    chatSilentLabel.style.color = color;
+
+    // Таймер и надпись «ЧАТ МОЛЧИТ»:
+    // начинают появляться через 10 секунд,
+    // полностью проявляются через следующие 10 секунд.
+    let opacity;
+
+    if (elapsed < 10) {
+        opacity = "0";
+    } else if (elapsed < 20) {
+        opacity = ((elapsed - 10) / 10).toFixed(3);
+    } else {
+        opacity = "1";
+    }
+
+    timerElement.style.opacity = opacity;
+    chatSilentLabel.style.opacity = opacity;
+
+    updateDeathMessage(elapsed);
+    updateJudy(elapsed, opacity);
+}
+
+function updateDeathMessage(elapsed) {
+    // Если финальная сцена уже началась,
+    // показываем счётчик сообщений для возвращения Джуди.
+    if (deathSequenceStarted) {
+        if (revivalMessagesRemaining > 0) {
+            deathMessageLabel.textContent = "ДЖУДИ ОЖИВЁТ ЧЕРЕЗ ";
+            deathMessageNumber.textContent = revivalMessagesRemaining;
+        } else {
+            deathMessageLabel.textContent = "";
+            deathMessageNumber.textContent = "";
+        }
+
+        return;
+    }
+
+    // С 5-й минуты до 6-й минуты показываем сообщение о смерти.
+    if (elapsed >= 300 && elapsed < 360) {
+        const secondsRemaining = 360 - elapsed;
+
+        deathMessageLabel.textContent = "ДЖУДИ УМРЁТ ЧЕРЕЗ ";
+        deathMessageNumber.textContent = secondsRemaining;
+
+        deathMessageElement.style.opacity = "1";
+        return;
+    }
+
+    deathMessageLabel.textContent = "";
+    deathMessageNumber.textContent = "";
+
+    deathMessageElement.style.opacity = "0";
+
+    // На шестой минуте запускаем финальную сцену.
+    if (elapsed >= 360 && !deathSequenceStarted) {
+        startDeathSequence();
+    }
+}
+
+function startDeathSequence() {
+    if (deathSequenceStarted) return;
+
+    deathSequenceStarted = true;
+    judy7AnimationFinished = false;
+    revivalMessagesRemaining = REVIVAL_MESSAGES_REQUIRED;
+
+    clearTimeout(revivalMessageTimeout);
+
+    // Сразу скрываем обычные изображения.
+    hideJudyImmediately();
+    judy1Shown = false;
+
+    // Показываем Judy7.
+    showJudy7();
+
+    // Счётчик возвращения начинает появляться по таймеру
+    // так же, как надпись «ЧАТ МОЛЧИТ».
+    scheduleRevivalMessageAppearance();
+
+    // Judy7 остаётся полностью видимой 10 секунд,
+    // затем плавно исчезает в течение следующих 10 секунд.
+    judy7FadeTimeout = setTimeout(() => {
+        judyImg1.style.opacity = "0";
+        judyImg2.style.opacity = "0";
+
+        judy7FadeTimeout = setTimeout(() => {
+            judyImg1.style.transition = "none";
+            judyImg2.style.transition = "none";
+
+            judyImg1.style.opacity = "0";
+            judyImg2.style.opacity = "0";
+
+            judyImg1.src = "";
+            judyImg2.src = "";
+
+            judyImg1.style.transition = "opacity 2s ease";
+            judyImg2.style.transition = "opacity 2s ease";
+
+            currentJudy = null;
+            judy7AnimationFinished = true;
+
+            // Если к этому моменту уже набралось 100 сообщений,
+            // сразу разрешаем снова показывать обычные картинки.
+            if (revivalMessagesRemaining === 0) {
+                finishRevival();
+            }
+        }, 10000);
+    }, 10000);
+}
+
+function showJudy7() {
+    const img = activeImg === 1 ? judyImg1 : judyImg2;
+    const other = activeImg === 1 ? judyImg2 : judyImg1;
+
+    other.style.opacity = "0";
+
+    img.style.transition = "none";
+    img.style.opacity = "0";
+    img.src = JUDY7;
+
+    void img.offsetWidth;
+
+    img.style.transition = "opacity 2s ease";
+    img.style.opacity = "1";
+
+    currentJudy = JUDY7;
+}
+
+function scheduleRevivalMessageAppearance() {
+    clearTimeout(revivalMessageTimeout);
+
+    deathMessageElement.style.transition = "none";
+    deathMessageElement.style.opacity = "0";
+
+    void deathMessageElement.offsetWidth;
+
+    deathMessageElement.style.transition =
+        `opacity ${REVIVAL_MESSAGE_FADE_DURATION / 1000}s ease`;
+
+    if (revivalMessagesRemaining <= 0) return;
+
+    revivalMessageTimeout = setTimeout(() => {
+        if (!deathSequenceStarted || revivalMessagesRemaining <= 0) return;
+
+        deathMessageElement.style.opacity = "1";
+    }, REVIVAL_MESSAGE_DELAY);
+}
+
+function updateJudy(elapsed, baseOpacity) {
+    // Во время финальной сцены обычные изображения не показываются.
+    // Judy7 управляется отдельно и не прерывается сообщениями чата.
+    if (deathSequenceStarted) return;
+
+    if (elapsed < 2) {
+        hideJudyImmediately();
+        judy1Shown = false;
+        return;
+    }
+
+    let targetSrc = null;
+
+    if (elapsed < 60) {
+        targetSrc = JUDY1;
+    } else if (elapsed < 120) {
+        targetSrc = JUDY2;
+    } else if (elapsed < 180) {
+        targetSrc = JUDY5;
+    } else if (elapsed < 240) {
+        targetSrc = JUDY4;
+    } else if (elapsed < 300) {
+        targetSrc = JUDY6;
+    } else if (elapsed < 360) {
+        targetSrc = JUDY3;
+    }
+
+    if (!targetSrc) {
+        hideJudyImmediately();
+        return;
+    }
+
+    if (targetSrc !== currentJudy) {
+        const isFirstJudy1 = (targetSrc === JUDY1 && !judy1Shown);
+
+        currentJudy = targetSrc;
+
+        if (isFirstJudy1) {
+            showJudyDirectly(targetSrc);
+            judy1Shown = true;
+        } else {
+            crossfadeJudy(targetSrc);
+        }
+    }
+
+    const visibleImg = activeImg === 1 ? judyImg1 : judyImg2;
+
+    if (elapsed < 20 && currentJudy === JUDY1) {
+        visibleImg.style.opacity = baseOpacity;
+    } else if (currentJudy) {
+        visibleImg.style.opacity = "1";
+    }
+}
+
+function hideJudyImmediately() {
+    judyImg1.style.transition = "none";
+    judyImg2.style.transition = "none";
+
+    judyImg1.style.opacity = "0";
+    judyImg2.style.opacity = "0";
+
+    currentJudy = null;
+
+    setTimeout(() => {
+        judyImg1.style.transition = "opacity 2s ease";
+        judyImg2.style.transition = "opacity 2s ease";
+    }, 50);
+}
+
+function showJudyDirectly(src) {
+    const img = activeImg === 1 ? judyImg1 : judyImg2;
+    const other = activeImg === 1 ? judyImg2 : judyImg1;
+
+    other.style.opacity = "0";
+
+    img.src = src;
+    img.style.transition = "none";
+    img.style.opacity = "0";
+
+    void img.offsetWidth;
+
+    img.style.transition = "opacity 2s ease";
+}
+
+function crossfadeJudy(src) {
+    const nextImg = activeImg === 1 ? judyImg2 : judyImg1;
+    const currentImg = activeImg === 1 ? judyImg1 : judyImg2;
+
+    nextImg.src = src;
+    nextImg.style.opacity = "0";
+
+    setTimeout(() => {
+        nextImg.style.opacity = "1";
+        currentImg.style.opacity = "0";
+
+        activeImg = activeImg === 1 ? 2 : 1;
+    }, 50);
+}
+
+function finishRevival() {
+    clearTimeout(revivalMessageTimeout);
+    clearTimeout(judy7FadeTimeout);
+
+    deathSequenceStarted = false;
+    judy7AnimationFinished = false;
+    revivalMessagesRemaining = null;
+
+    deathMessageLabel.textContent = "";
+    deathMessageNumber.textContent = "";
+
+    deathMessageElement.style.transition = "none";
+    deathMessageElement.style.opacity = "0";
+
+    hideJudyImmediately();
+    judy1Shown = false;
+
+    // После завершения возвращения начинаем обычный цикл заново.
+    updateTimer();
+}
+
+function updateTotal() {
+    totalMessagesElement.textContent = `+${totalMessages}`;
+}
+
+function triggerTotalFade() {
+    if (totalFadeTimeout) clearTimeout(totalFadeTimeout);
+
+    totalMessagesElement.style.transition = "none";
+    totalMessagesElement.style.opacity = "0";
+
+    void totalMessagesElement.offsetWidth;
+
+    totalMessagesElement.style.transition = "opacity 0.5s ease";
+    totalMessagesElement.style.opacity = "1";
+
+    totalFadeTimeout = setTimeout(() => {
+        totalMessagesElement.style.transition = "opacity 9.5s ease";
+        totalMessagesElement.style.opacity = "0";
+    }, 500);
+}
+
+function processMessage(tags, username) {
+    const now = Date.now();
+    const silenceBeforeMessage = Math.floor((now - lastMessageTime) / 1000);
+
+    // Если сообщение пришло после шестой минуты,
+    // сначала запускаем финальную сцену.
+    // Это гарантирует, что сообщение тоже будет засчитано.
+    if (!deathSequenceStarted && silenceBeforeMessage >= 360) {
+        startDeathSequence();
+    }
+
+    lastMessageTime = now;
+    totalMessages++;
+
+    // Каждое сообщение уменьшает счётчик возвращения Джуди.
+    if (deathSequenceStarted && revivalMessagesRemaining > 0) {
+        revivalMessagesRemaining--;
+
+        if (revivalMessagesRemaining === 0) {
+            clearTimeout(revivalMessageTimeout);
+
+            deathMessageLabel.textContent = "";
+            deathMessageNumber.textContent = "";
+
+            deathMessageElement.style.opacity = "0";
+
+            // Если Judy7 уже закончила свою анимацию,
+            // сразу разрешаем снова показывать обычные картинки.
+            if (judy7AnimationFinished) {
+                finishRevival();
+            }
+        } else {
+            // Обновляем число и скрываем текст до следующего
+            // периода тишины в чате.
+            deathMessageLabel.textContent = "ДЖУДИ ОЖИВЁТ ЧЕРЕЗ ";
+            deathMessageNumber.textContent = revivalMessagesRemaining;
+
+            scheduleRevivalMessageAppearance();
+        }
+    }
+
+    // Обычные изображения скрываются при новом сообщении.
+    // Judy7 во время финальной анимации не прерывается.
+    if (!deathSequenceStarted) {
+        hideJudyImmediately();
+        judy1Shown = false;
+    }
+
+    updateTimer();
+    updateTotal();
+    triggerTotalFade();
+}
+
+function parseTags(rawTags) {
+    const tags = {};
+
+    rawTags.split(";").forEach(tag => {
+        const separatorIndex = tag.indexOf("=");
+
+        if (separatorIndex === -1) {
+            tags[tag] = "";
+        } else {
+            const key = tag.substring(0, separatorIndex);
+            const value = tag.substring(separatorIndex + 1);
+
+            tags[key] = value
+                .replace(/\\s/g, " ")
+                .replace(/\\:/g, ";")
+                .replace(/\\r/g, "\r")
+                .replace(/\\n/g, "\n")
+                .replace(/\\\\/g, "\\");
+        }
+    });
+
+    return tags;
+}
+
+function handleIRCMessage(message) {
+    if (message.startsWith("PING")) {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send("PONG :tmi.twitch.tv");
+        }
+
+        return;
+    }
+
+    let tags = {};
+
+    if (message.startsWith("@")) {
+        const spaceIndex = message.indexOf(" ");
+
+        if (spaceIndex === -1) return;
+
+        tags = parseTags(message.substring(1, spaceIndex));
+        message = message.substring(spaceIndex + 1);
+    }
+
+    const match = message.match(/^:([^!]+)!.* PRIVMSG #[^ ]+ :/);
+
+    if (match) {
+        const username = match[1];
+        processMessage(tags, username);
+    }
+}
+
+function connectToChat() {
+    socket = new WebSocket("wss://irc-ws.chat.twitch.tv:443");
+
+    socket.onopen = () => {
+        console.log("Подключение к Twitch IRC установлено");
+
+        reconnectDelay = 2000;
+        receiveBuffer = "";
+
+        const nickname = "justinfan" + Math.floor(Math.random() * 999999);
+
+        socket.send("PASS SCHMOOPIIE");
+        socket.send("NICK " + nickname);
+        socket.send("CAP REQ :twitch.tv/tags twitch.tv/commands");
+        socket.send("JOIN #" + CHANNEL);
+    };
+
+    socket.onmessage = event => {
+        receiveBuffer += event.data;
+
+        const messages = receiveBuffer.split("\r\n");
+        receiveBuffer = messages.pop();
+
+        messages.forEach(message => {
+            if (message.length > 0) {
+                handleIRCMessage(message);
+            }
+        });
+    };
+
+    socket.onerror = error => {
+        console.log("Ошибка подключения к Twitch IRC", error);
+    };
+
+    socket.onclose = () => {
+        console.log(`Соединение закрыто. Повторное подключение через ${reconnectDelay / 1000} сек.`);
+
+        setTimeout(connectToChat, reconnectDelay);
+
+        reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+    };
+}
+
+setInterval(() => {
+    updateTimer();
+    updateCountdowns();
+}, 1000);
+
+updateTimer();
+updateCountdowns();
+updateTotal();
+triggerTotalFade();
+
+connectToChat();
+</script>
+
+</body>
+</html>
