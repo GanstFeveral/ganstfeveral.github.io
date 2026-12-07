@@ -294,7 +294,10 @@ function updateTimer() {
 
     let color;
 
-    if (elapsed < 60) {
+    // После смерти Джуди таймер и надпись остаются красными до оживления
+    if (deathSequenceStarted) {
+        color = "#ff3434";
+    } else if (elapsed < 60) {
         color = "#36e36b";
     } else if (elapsed < 120) {
         color = "#c8dc43";
