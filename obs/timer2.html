@@ -281,7 +281,6 @@ function hideTimerImmediately() {
     timerElement.style.opacity = "0";
     chatSilentLabel.style.opacity = "0";
 
-    // Восстанавливаем transition после принудительного скрытия
     setTimeout(() => {
         timerElement.style.transition = "color 0.5s ease, opacity 10s ease";
         chatSilentLabel.style.transition = "color 0.5s ease, opacity 10s ease";
@@ -310,9 +309,6 @@ function updateTimer() {
     timerElement.style.color = color;
     chatSilentLabel.style.color = color;
 
-    // Таймер и надпись «ЧАТ МОЛЧИТ»:
-    // первые 10 секунд полностью невидимы,
-    // затем плавно появляются в течение следующих 10 секунд.
     let opacity;
 
     if (elapsed < 10) {
@@ -331,8 +327,6 @@ function updateTimer() {
 }
 
 function updateDeathMessage(elapsed) {
-    // Если финальная сцена уже началась,
-    // показываем счётчик сообщений для возвращения Джуди.
     if (deathSequenceStarted) {
         if (revivalMessagesRemaining > 0) {
             deathMessageLabel.textContent = "ДЖУДИ ОЖИВЁТ ЧЕРЕЗ ";
@@ -341,11 +335,9 @@ function updateDeathMessage(elapsed) {
             deathMessageLabel.textContent = "";
             deathMessageNumber.textContent = "";
         }
-
         return;
     }
 
-    // С 4-й минуты до 5-й минуты показываем сообщение о смерти.
     if (elapsed >= 240 && elapsed < 300) {
         const secondsRemaining = 300 - elapsed;
 
@@ -358,10 +350,8 @@ function updateDeathMessage(elapsed) {
 
     deathMessageLabel.textContent = "";
     deathMessageNumber.textContent = "";
-
     deathMessageElement.style.opacity = "0";
 
-    // На пятой минуте запускаем финальную сцену.
     if (elapsed >= 300 && !deathSequenceStarted) {
         startDeathSequence();
     }
@@ -376,52 +366,20 @@ function startDeathSequence() {
 
     clearTimeout(revivalMessageTimeout);
 
-    // Сразу скрываем обычные изображения.
     hideJudyImmediately();
     judy1Shown = false;
 
-    // Показываем Judy7.
-    showJudy7();
+    // Мгновенно показываем Judy7 и сразу начинаем плавное исчезновение за 10 секунд
+    showJudy7InstantlyAndFade();
 
-    // Счётчик возвращения начинает появляться по таймеру
-    // так же, как надпись «ЧАТ МОЛЧИТ».
     scheduleRevivalMessageAppearance();
-
-    // Judy7 остаётся полностью видимой 10 секунд,
-    // затем плавно исчезает в течение следующих 10 секунд.
-    judy7FadeTimeout = setTimeout(() => {
-        judyImg1.style.opacity = "0";
-        judyImg2.style.opacity = "0";
-
-        judy7FadeTimeout = setTimeout(() => {
-            judyImg1.style.transition = "none";
-            judyImg2.style.transition = "none";
-
-            judyImg1.style.opacity = "0";
-            judyImg2.style.opacity = "0";
-
-            judyImg1.src = "";
-            judyImg2.src = "";
-
-            judyImg1.style.transition = "opacity 2s ease";
-            judyImg2.style.transition = "opacity 2s ease";
-
-            currentJudy = null;
-            judy7AnimationFinished = true;
-
-            // Если к этому моменту уже набралось 100 сообщений,
-            // сразу разрешаем снова показывать обычные картинки.
-            if (revivalMessagesRemaining === 0) {
-                finishRevival();
-            }
-        }, 10000);
-    }, 10000);
 }
 
-function showJudy7() {
+function showJudy7InstantlyAndFade() {
     const img = activeImg === 1 ? judyImg1 : judyImg2;
     const other = activeImg === 1 ? judyImg2 : judyImg1;
 
+    other.style.transition = "none";
     other.style.opacity = "0";
 
     img.style.transition = "none";
@@ -430,10 +388,32 @@ function showJudy7() {
 
     void img.offsetWidth;
 
-    img.style.transition = "opacity 2s ease";
+    // Мгновенно показываем
     img.style.opacity = "1";
 
+    // Сразу начинаем плавное исчезновение за 10 секунд
+    void img.offsetWidth;
+    img.style.transition = "opacity 10s ease";
+    img.style.opacity = "0";
+
     currentJudy = JUDY7;
+
+    // Через 10 секунд полностью завершаем анимацию
+    judy7FadeTimeout = setTimeout(() => {
+        img.style.transition = "none";
+        img.style.opacity = "0";
+        img.src = "";
+
+        img.style.transition = "opacity 2s ease";
+        other.style.transition = "opacity 2s ease";
+
+        currentJudy = null;
+        judy7AnimationFinished = true;
+
+        if (revivalMessagesRemaining === 0) {
+            finishRevival();
+        }
+    }, 10000);
 }
 
 function scheduleRevivalMessageAppearance() {
@@ -451,14 +431,11 @@ function scheduleRevivalMessageAppearance() {
 
     revivalMessageTimeout = setTimeout(() => {
         if (!deathSequenceStarted || revivalMessagesRemaining <= 0) return;
-
         deathMessageElement.style.opacity = "1";
     }, REVIVAL_MESSAGE_DELAY);
 }
 
 function updateJudy(elapsed, baseOpacity) {
-    // Во время финальной сцены обычные изображения не показываются.
-    // Judy7 управляется отдельно и не прерывается сообщениями чата.
     if (deathSequenceStarted) return;
 
     if (elapsed < 2) {
@@ -572,7 +549,6 @@ function finishRevival() {
     hideJudyImmediately();
     judy1Shown = false;
 
-    // После завершения возвращения начинаем обычный цикл заново.
     updateTimer();
 }
 
@@ -601,9 +577,6 @@ function processMessage(tags, username) {
     const now = Date.now();
     const silenceBeforeMessage = Math.floor((now - lastMessageTime) / 1000);
 
-    // Если сообщение пришло после пятой минуты,
-    // сначала запускаем финальную сцену.
-    // Это гарантирует, что сообщение тоже будет засчитано.
     if (!deathSequenceStarted && silenceBeforeMessage >= 300) {
         startDeathSequence();
     }
@@ -611,10 +584,8 @@ function processMessage(tags, username) {
     lastMessageTime = now;
     totalMessages++;
 
-    // Мгновенно скрываем таймер и надпись «ЧАТ МОЛЧИТ»
     hideTimerImmediately();
 
-    // Каждое сообщение уменьшает счётчик возвращения Джуди.
     if (deathSequenceStarted && revivalMessagesRemaining > 0) {
         revivalMessagesRemaining--;
 
@@ -623,17 +594,12 @@ function processMessage(tags, username) {
 
             deathMessageLabel.textContent = "";
             deathMessageNumber.textContent = "";
-
             deathMessageElement.style.opacity = "0";
 
-            // Если Judy7 уже закончила свою анимацию,
-            // сразу разрешаем снова показывать обычные картинки.
             if (judy7AnimationFinished) {
                 finishRevival();
             }
         } else {
-            // Обновляем число и скрываем текст до следующего
-            // периода тишины в чате.
             deathMessageLabel.textContent = "ДЖУДИ ОЖИВЁТ ЧЕРЕЗ ";
             deathMessageNumber.textContent = revivalMessagesRemaining;
 
@@ -641,8 +607,6 @@ function processMessage(tags, username) {
         }
     }
 
-    // Обычные изображения скрываются при новом сообщении.
-    // Judy7 во время финальной анимации не прерывается.
     if (!deathSequenceStarted) {
         hideJudyImmediately();
         judy1Shown = false;
@@ -682,7 +646,6 @@ function handleIRCMessage(message) {
         if (socket && socket.readyState === WebSocket.OPEN) {
             socket.send("PONG :tmi.twitch.tv");
         }
-
         return;
     }
 
@@ -690,7 +653,6 @@ function handleIRCMessage(message) {
 
     if (message.startsWith("@")) {
         const spaceIndex = message.indexOf(" ");
-
         if (spaceIndex === -1) return;
 
         tags = parseTags(message.substring(1, spaceIndex));
@@ -710,7 +672,6 @@ function connectToChat() {
 
     socket.onopen = () => {
         console.log("Подключение к Twitch IRC установлено");
-
         reconnectDelay = 2000;
         receiveBuffer = "";
 
@@ -741,9 +702,7 @@ function connectToChat() {
 
     socket.onclose = () => {
         console.log(`Соединение закрыто. Повторное подключение через ${reconnectDelay / 1000} сек.`);
-
         setTimeout(connectToChat, reconnectDelay);
-
         reconnectDelay = Math.min(reconnectDelay * 2, 30000);
     };
 }
