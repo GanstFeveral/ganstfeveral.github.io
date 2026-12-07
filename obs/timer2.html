@@ -91,7 +91,7 @@
         height: 100%;
         object-fit: contain;
         opacity: 0;
-        transition: opacity 2s ease;
+        transition: opacity 10s ease;
     }
 
     .countdown-line {
@@ -312,21 +312,19 @@ function updateTimer() {
     timerElement.style.color = color;
     chatSilentLabel.style.color = color;
 
-    let opacity;
-
+    // Первые 10 секунд полностью невидимы.
+    // На 10-й секунде ставим opacity = 1, и CSS-переход плавно проявляет за 10 секунд
+    // (полное появление ровно на 20-й секунде).
     if (elapsed < 10) {
-        opacity = "0";
-    } else if (elapsed < 20) {
-        opacity = ((elapsed - 10) / 10).toFixed(3);
+        timerElement.style.opacity = "0";
+        chatSilentLabel.style.opacity = "0";
     } else {
-        opacity = "1";
+        timerElement.style.opacity = "1";
+        chatSilentLabel.style.opacity = "1";
     }
 
-    timerElement.style.opacity = opacity;
-    chatSilentLabel.style.opacity = opacity;
-
     updateDeathMessage(elapsed);
-    updateJudy(elapsed, opacity);
+    updateJudy(elapsed);
 }
 
 function updateDeathMessage(elapsed) {
@@ -407,8 +405,8 @@ function showJudy7InstantlyAndFade() {
         img.style.opacity = "0";
         img.src = "";
 
-        img.style.transition = "opacity 2s ease";
-        other.style.transition = "opacity 2s ease";
+        img.style.transition = "opacity 10s ease";
+        other.style.transition = "opacity 10s ease";
 
         currentJudy = null;
         judy7AnimationFinished = true;
@@ -438,7 +436,7 @@ function scheduleRevivalMessageAppearance() {
     }, REVIVAL_MESSAGE_DELAY);
 }
 
-function updateJudy(elapsed, baseOpacity) {
+function updateJudy(elapsed) {
     if (deathSequenceStarted) return;
 
     if (elapsed < 2) {
@@ -483,9 +481,10 @@ function updateJudy(elapsed, baseOpacity) {
 
     const visibleImg = activeImg === 1 ? judyImg1 : judyImg2;
 
-    if (elapsed < 20 && currentJudy === JUDY1) {
-        visibleImg.style.opacity = baseOpacity;
-    } else if (currentJudy) {
+    // Картинка появляется так же, как таймер и «ЧАТ МОЛЧИТ»
+    if (elapsed < 10) {
+        visibleImg.style.opacity = "0";
+    } else {
         visibleImg.style.opacity = "1";
     }
 }
@@ -500,8 +499,8 @@ function hideJudyImmediately() {
     currentJudy = null;
 
     setTimeout(() => {
-        judyImg1.style.transition = "opacity 2s ease";
-        judyImg2.style.transition = "opacity 2s ease";
+        judyImg1.style.transition = "opacity 10s ease";
+        judyImg2.style.transition = "opacity 10s ease";
     }, 50);
 }
 
@@ -517,7 +516,7 @@ function showJudyDirectly(src) {
 
     void img.offsetWidth;
 
-    img.style.transition = "opacity 2s ease";
+    img.style.transition = "opacity 10s ease";
 }
 
 function crossfadeJudy(src) {
