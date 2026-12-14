@@ -65,7 +65,6 @@ button:hover { filter: brightness(1.15); }
   transition-duration: 0s;
 }
 
-/* Пока звук выключен, SKIP остаётся в том же красном цвете, что и mute. */
 #skip.muted,
 #skip.muted.skip-flash {
   background: #8f3038;
@@ -155,7 +154,6 @@ select {
 .top-toggle label {
   line-height: 1.25;
   text-align: center;
-  font-size: 20px;
 }
 
 .small {
@@ -284,7 +282,7 @@ select {
   <button id="skip">SKIP</button>
   <div class="toggle top-toggle">
     <input type="checkbox" id="enableCustomNicknamePronunciations" checked>
-    <label for="enableCustomNicknamePronunciations">НИКИ</label>
+    <label for="enableCustomNicknamePronunciations">Зачитывать добавленные варианты ников</label>
   </div>
   <button id="mute" aria-label="Выключить звук" title="Выключить звук">🔊</button>
 </div>
@@ -513,7 +511,6 @@ function toggleMute() {
     $("volume").value = 0;
     muted = true;
 
-    // Выключение звука также пропускает текущее сообщение.
     triggerSkip();
     $("skip").classList.add("muted");
 
@@ -539,9 +536,6 @@ function toggleMute() {
   }
 }
 
-// Два режима чтения ссылок взаимоисключающие только при включении одного из них.
-// Снятие галочки «ссылка» НЕ отключает и НЕ скрывает возможность читать URL полностью.
-// Если обе галочки сняты, ссылки не зачитываются.
 $("replaceLinks").addEventListener("change", () => {
   if ($("replaceLinks").checked) $("readLinksFully").checked = false;
 });
@@ -555,12 +549,9 @@ $("readLinksFully").addEventListener("change", () => {
 // --------------------
 
 function filterLinks(text) {
-  // Поддерживаем ссылки с протоколом, www и обычные домены
-  // (например, twitch.tv/channel или example.com/page).
   const urlPattern = /(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})(?:\/[^\s<>"']*)?/gi;
 
   return text.replace(urlPattern, (url) => {
-    // Не включаем завершающую пунктуацию в саму ссылку.
     const trailingMatch = url.match(/[.,!?;:)]*$/);
     const trailing = trailingMatch ? trailingMatch[0] : "";
     const cleanUrl = trailing ? url.slice(0, -trailing.length) : url;
@@ -724,26 +715,20 @@ $("nicknameInput").addEventListener("keydown", event => {
 });
 loadNicknamePronunciations();
 
-// Включение/отключение пользовательских вариантов произношения ников.
-// Сами варианты сохраняются, даже когда переключатель выключен.
 const CUSTOM_NICKNAME_PRONUNCIATIONS_ENABLED_KEY = "twitchTtsCustomNicknamePronunciationsEnabled";
 try {
   const savedCustomNicknameState = localStorage.getItem(CUSTOM_NICKNAME_PRONUNCIATIONS_ENABLED_KEY);
   if (savedCustomNicknameState !== null) {
     $("enableCustomNicknamePronunciations").checked = savedCustomNicknameState !== "false";
   }
-} catch (error) {
-  // При недоступном localStorage оставляем включённое значение по умолчанию.
-}
+} catch (error) {}
 $("enableCustomNicknamePronunciations").addEventListener("change", () => {
   try {
     localStorage.setItem(
       CUSTOM_NICKNAME_PRONUNCIATIONS_ENABLED_KEY,
       String($("enableCustomNicknamePronunciations").checked)
     );
-  } catch (error) {
-    // Переключатель продолжит работать до закрытия/перезагрузки страницы.
-  }
+  } catch (error) {}
 });
 
 // --------------------
@@ -851,8 +836,6 @@ function getSpokenSenderName(sender) {
   const hasCustomPronunciation = Object.prototype.hasOwnProperty.call(nicknamePronunciations, normalizedNick);
 
   if (hasCustomPronunciation) {
-    // При выключенном переключателе не произносим этот ник,
-    // но сохраняем его пользовательский вариант для последующего включения.
     return $("enableCustomNicknamePronunciations").checked
       ? nicknamePronunciations[normalizedNick]
       : "";
@@ -965,8 +948,12 @@ function filterIgnoredWords(text) {
   if (!ignoredWords.length) return text;
 
   const escaped = ignoredWords.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp('\\b(?:' + escaped.join('|') + ')\\b', 'gi');
-  return text.replace(pattern, ' ');
+  // Unicode-aware whole word matching (работает с русскими буквами)
+  const pattern = new RegExp(
+    '(^|[^\\p{L}\\p{N}_])(?:' + escaped.join('|') + ')(?=[^\\p{L}\\p{N}_]|$)',
+    'giu'
+  );
+  return text.replace(pattern, '$1 ');
 }
 
 // --------------------
@@ -974,24 +961,18 @@ function filterIgnoredWords(text) {
 // --------------------
 
 function filterNames(text) {
-
-  // Ищем упоминания вида @Username, @User_123 и т.д.
-  // Поддерживаем пробелы и распространённую пунктуацию.
-
   const mentionPattern =
     /(^|[\s([{])@([a-zA-Z0-9_]{1,25})(?=$|[\s.,!?;:)\]}])/g;
 
   return text.replace(
     mentionPattern,
     (full, prefix, username) => {
-
       const hasSpecialCharacters = /[0-9_]/.test(username);
 
       if (hasSpecialCharacters) {
         if ($("readSpecialNames").checked) {
           return prefix + username;
         }
-
         return prefix;
       }
 
@@ -1011,7 +992,6 @@ function filterNames(text) {
 function filterEmojis(text) {
   if (!$("filterEmoji").checked) return text;
 
-  // Убираем Unicode-эмодзи
   try {
     text = text.replace(
       /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\uFE0F|\u200D|\u20E3|\p{Emoji_Modifier})+/gu,
@@ -1024,7 +1004,6 @@ function filterEmojis(text) {
     );
   }
 
-  // Убираем текстовые смайлики
   text = text.replace(
     /(?:[:;=8xX][-^']?[)(/DPpOo]+|<3|\^_\^|T_T|;-?\))/gi,
     " "
@@ -1036,7 +1015,6 @@ function filterEmojis(text) {
 function filterEnglishWords(text) {
   if (!$("filterEnglishWords").checked) return text;
 
-  // Не трогаем URL, если пользователь выбрал их полное чтение.
   const urlPattern = /(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})(?:\/[^\s<>"']*)?/gi;
   const urlRanges = [...text.matchAll(urlPattern)].map(m => [m.index, m.index + m[0].length]);
 
@@ -1049,8 +1027,6 @@ function filterEnglishWords(text) {
 function filterRepeatedWords(text) {
   if (!$("antiSpam").checked) return text;
 
-  // Если слово повторяется подряд больше пяти раз, оставляем первые пять.
-  // Сравнение не зависит от регистра; пунктуация между словами сохраняется.
   const matches = [...text.matchAll(/[\p{L}\p{N}_]+/gu)];
   const removeRanges = [];
 
@@ -1063,7 +1039,6 @@ function filterRepeatedWords(text) {
       end++;
     }
 
-    // Пятый и последующие повторы в серии удаляем.
     for (let j = i + 5; j < end; j++) {
       removeRanges.push([matches[j].index, matches[j].index + matches[j][0].length]);
     }
@@ -1113,7 +1088,6 @@ function addLog(text) {
 function enqueue(text) {
   if (!text.trim()) return;
 
-  // Ограничиваем очередь, чтобы она не росла бесконечно
   if (queue.length >= 100) {
     queue.shift();
   }
@@ -1168,9 +1142,6 @@ function processQueue() {
 // --------------------
 
 function skipMessage() {
-
-  // Если сейчас ничего не произносится,
-  // удаляем первое ожидающее сообщение.
   if (!speaking) {
     queue.shift();
     processQueue();
@@ -1194,7 +1165,6 @@ function triggerSkip() {
   button.classList.add("skip-flash");
   skipMessage();
 
-  // Возвращаем синий цвет плавно после короткой красной вспышки.
   clearTimeout(triggerSkip.flashTimer);
   triggerSkip.flashTimer = setTimeout(() => {
     button.classList.remove("skip-flash");
@@ -1235,11 +1205,9 @@ function connect() {
   };
 
   socket.onmessage = event => {
-
     const lines = event.data.split("\r\n");
 
     lines.forEach(line => {
-
       if (line.startsWith("PING")) {
         if (socket && socket.readyState === WebSocket.OPEN) {
           socket.send("PONG :tmi.twitch.tv");
@@ -1253,8 +1221,6 @@ function connect() {
         return;
       }
 
-      // Поддерживаем IRC-сообщения как с тегами,
-      // так и без тегов.
       const match = line.match(
         /^(?:@[^ ]+ )?:([^! ]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/
       );
@@ -1372,9 +1338,6 @@ $("skip").onclick = triggerSkip;
 $("mute").onclick = toggleMute;
 $("test").onclick = testVoice;
 
-// Вторая боковая кнопка мыши (обычно Mouse Button 5 / e.button === 4):
-// первое нажатие пропускает сообщение и выключает звук;
-// следующее только возвращает прежнюю громкость.
 function handleSideButtonAction() {
   if (muted) {
     toggleMute();
@@ -1384,14 +1347,12 @@ function handleSideButtonAction() {
   }
 }
 
-// Локальное нажатие боковой кнопки, когда страница активна.
 document.addEventListener("mousedown", event => {
   if (event.button !== 4) return;
   event.preventDefault();
   handleSideButtonAction();
 });
 
-// Команда от глобального расширения Chrome (работает и в фоне).
 window.addEventListener("TwitchTTSGlobalMouseAction", () => {
   handleSideButtonAction();
 });
@@ -1403,8 +1364,6 @@ window.addEventListener("TwitchTTSGlobalMouseAction", () => {
 window.addEventListener("load", () => {
   loadVoices();
   initCollapsibles();
-
-  // Автоматически подключаемся к ganstfeveral
   setTimeout(connect, 1000);
 });
 
