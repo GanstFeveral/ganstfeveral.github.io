@@ -48,8 +48,9 @@ button:hover { filter: brightness(1.15); }
 
 .top-buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
+  grid-template-columns: 1fr minmax(130px, 190px) 1fr;
+  gap: 8px;
+  align-items: center;
 }
 
 #skip {
@@ -144,6 +145,18 @@ select {
 
 .toggle label { cursor: pointer; }
 
+.top-toggle {
+  margin: 0;
+  font-size: 11.5px;
+  justify-content: center;
+  gap: 6px;
+}
+
+.top-toggle label {
+  line-height: 1.25;
+  text-align: center;
+}
+
 .small {
   color: #999;
   font-size: 11px;
@@ -182,7 +195,6 @@ select {
 
 .secondary { background: #393940; }
 .danger { background: #8d3038; }
-
 
 .nickname-editor {
   display: grid;
@@ -231,11 +243,37 @@ select {
 .nickname-row button.edit-nickname { background: #505d79; }
 .nickname-row button.reset-nickname { background: #55515f; }
 .nickname-editor button.secondary { background: #55515f; }
+
+.collapsible-header {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 18px 0 8px;
+  padding: 4px 0;
+  font-size: 15px;
+  font-weight: bold;
+}
+.collapsible-header:hover {
+  color: #bf94ff;
+}
+.collapsible .arrow {
+  display: inline-block;
+  transition: transform 0.2s ease;
+  font-size: 11px;
+  margin-left: 8px;
+}
+.collapsible.collapsed .arrow {
+  transform: rotate(-90deg);
+}
+
 @media (max-width: 420px) {
   .nickname-editor { grid-template-columns: 1fr 1fr; }
   .nickname-editor button { grid-column: 1 / -1; }
+  .top-buttons { grid-template-columns: 1fr minmax(110px, 1fr) 1fr; }
+  .top-toggle { font-size: 10.5px; }
 }
-
 </style>
 </head>
 
@@ -243,6 +281,10 @@ select {
 
 <div class="top-buttons">
   <button id="skip">SKIP</button>
+  <div class="toggle top-toggle">
+    <input type="checkbox" id="enableCustomNicknamePronunciations" checked>
+    <label for="enableCustomNicknamePronunciations">Зачитывать добавленные варианты ников</label>
+  </div>
   <button id="mute" aria-label="Выключить звук" title="Выключить звук">🔊</button>
 </div>
 
@@ -279,30 +321,47 @@ select {
 <div class="panel">
   <h3>Фильтры</h3>
 
-  <h3 style="margin-top:16px">Варианты озвучивания ников</h3>
-  <p class="small">Укажи ник Twitch и вариант, который должен произносить синтезатор. Если для ника нет отдельного варианта, используется стандартное чтение с учётом настроек озвучивания ников ниже. Кнопка «Сбросить» удаляет пользовательский вариант.</p>
-  <div class="toggle">
-    <input type="checkbox" id="enableCustomNicknamePronunciations" checked>
-    <label for="enableCustomNicknamePronunciations">Зачитывать добавленные варианты ников</label>
+  <div class="collapsible">
+    <h3 class="collapsible-header">Варианты озвучивания ников <span class="arrow">▼</span></h3>
+    <div class="collapsible-content">
+      <p class="small">Укажи ник Twitch и вариант, который должен произносить синтезатор. Если для ника нет отдельного варианта, используется стандартное чтение с учётом настроек озвучивания ников ниже. Кнопка «Сбросить» удаляет пользовательский вариант.</p>
+      <p class="small">Если выключить эту настройку, добавленные варианты временно перестанут использоваться, но останутся в списке. Их можно будет снова включить в любой момент.</p>
+      <div class="nickname-editor">
+        <input id="nicknameInput" type="text" maxlength="25" placeholder="Ник в Twitch" autocomplete="off">
+        <input id="nicknamePronunciation" type="text" maxlength="60" placeholder="Как произносить" autocomplete="off">
+        <button id="addNickname" type="button">Добавить</button>
+        <button id="cancelNicknameEdit" type="button" class="secondary" hidden>Отмена</button>
+      </div>
+      <div id="nicknameStatus" class="small" aria-live="polite"></div>
+      <div id="nicknameList" class="nickname-list"></div>
+    </div>
   </div>
-  <p class="small">Если выключить эту настройку, добавленные варианты временно перестанут использоваться, но останутся в списке. Их можно будет снова включить в любой момент.</p>
-  <div class="nickname-editor">
-    <input id="nicknameInput" type="text" maxlength="25" placeholder="Ник в Twitch" autocomplete="off">
-    <input id="nicknamePronunciation" type="text" maxlength="60" placeholder="Как произносить" autocomplete="off">
-    <button id="addNickname" type="button">Добавить</button>
-    <button id="cancelNicknameEdit" type="button" class="secondary" hidden>Отмена</button>
-  </div>
-  <div id="nicknameStatus" class="small" aria-live="polite"></div>
-  <div id="nicknameList" class="nickname-list"></div>
 
-  <h3 style="margin-top:18px">Игнорируемые пользователи</h3>
-  <p class="small">Добавь Twitch-ники, сообщения которых не должны попадать в озвучивание. Их сообщения останутся видны в истории, но произноситься не будут.</p>
-  <div class="nickname-editor" style="grid-template-columns:minmax(0,1fr) auto">
-    <input id="ignoredNicknameInput" type="text" maxlength="25" placeholder="Ник Twitch" autocomplete="off">
-    <button id="addIgnoredNickname" type="button">Добавить</button>
+  <div class="collapsible">
+    <h3 class="collapsible-header">Игнорируемые пользователи <span class="arrow">▼</span></h3>
+    <div class="collapsible-content">
+      <p class="small">Добавь Twitch-ники, сообщения которых не должны попадать в озвучивание. Их сообщения останутся видны в истории, но произноситься не будут.</p>
+      <div class="nickname-editor" style="grid-template-columns:minmax(0,1fr) auto">
+        <input id="ignoredNicknameInput" type="text" maxlength="25" placeholder="Ник Twitch" autocomplete="off">
+        <button id="addIgnoredNickname" type="button">Добавить</button>
+      </div>
+      <div id="ignoredNicknameStatus" class="small" aria-live="polite"></div>
+      <div id="ignoredNicknameList" class="nickname-list"></div>
+    </div>
   </div>
-  <div id="ignoredNicknameStatus" class="small" aria-live="polite"></div>
-  <div id="ignoredNicknameList" class="nickname-list"></div>
+
+  <div class="collapsible">
+    <h3 class="collapsible-header">Игнорируемые слова <span class="arrow">▼</span></h3>
+    <div class="collapsible-content">
+      <p class="small">Добавь любые слова, которые не должны озвучиваться в сообщениях. При совпадении они будут удалены из текста перед произношением.</p>
+      <div class="nickname-editor" style="grid-template-columns:minmax(0,1fr) auto">
+        <input id="ignoredWordInput" type="text" maxlength="50" placeholder="Слово" autocomplete="off">
+        <button id="addIgnoredWord" type="button">Добавить</button>
+      </div>
+      <div id="ignoredWordStatus" class="small" aria-live="polite"></div>
+      <div id="ignoredWordList" class="nickname-list"></div>
+    </div>
+  </div>
 
   <div class="toggle">
     <input type="checkbox" id="filterEmoji">
@@ -364,7 +423,6 @@ select {
     Проверить голос
   </button>
 </div>
-
 
 <div class="panel">
   <h3>Сейчас озвучивается</h3>
@@ -807,6 +865,110 @@ function getSpokenSenderName(sender) {
 }
 
 // --------------------
+// Игнорируемые слова в сообщениях
+// --------------------
+
+const IGNORED_WORDS_STORAGE_KEY = "twitchTtsIgnoredWords";
+let ignoredWords = [];
+
+function loadIgnoredWords() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(IGNORED_WORDS_STORAGE_KEY) || "[]");
+    if (Array.isArray(saved)) {
+      ignoredWords = [...new Set(saved
+        .filter(w => typeof w === "string" && w.trim())
+        .map(w => w.trim().toLowerCase()))];
+    }
+  } catch (error) {
+    ignoredWords = [];
+  }
+  renderIgnoredWords();
+}
+
+function saveIgnoredWords() {
+  try {
+    localStorage.setItem(IGNORED_WORDS_STORAGE_KEY, JSON.stringify(ignoredWords));
+  } catch (error) {
+    $("ignoredWordStatus").textContent = "Не удалось сохранить список в этом браузере.";
+  }
+}
+
+function renderIgnoredWords() {
+  const list = $("ignoredWordList");
+  if (!list) return;
+  list.replaceChildren();
+
+  if (!ignoredWords.length) {
+    const empty = document.createElement("div");
+    empty.className = "small";
+    empty.textContent = "Список пуст.";
+    list.appendChild(empty);
+    return;
+  }
+
+  [...ignoredWords].sort((a, b) => a.localeCompare(b)).forEach(word => {
+    const row = document.createElement("div");
+    row.className = "nickname-row";
+
+    const label = document.createElement("div");
+    label.className = "nickname-row-text";
+    label.textContent = word;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "reset-nickname";
+    remove.textContent = "Удалить";
+    remove.title = "Убрать слово из списка";
+    remove.addEventListener("click", () => {
+      ignoredWords = ignoredWords.filter(item => item !== word);
+      saveIgnoredWords();
+      renderIgnoredWords();
+      $("ignoredWordStatus").textContent = "Слово «" + word + "» удалено из списка.";
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "nickname-row-actions";
+    actions.appendChild(remove);
+    row.append(label, actions);
+    list.appendChild(row);
+  });
+}
+
+function addIgnoredWord() {
+  const word = $("ignoredWordInput").value.trim();
+  if (!word) {
+    $("ignoredWordStatus").textContent = "Укажи слово.";
+    return;
+  }
+
+  const normalized = word.toLowerCase();
+  if (ignoredWords.includes(normalized)) {
+    $("ignoredWordStatus").textContent = "Это слово уже есть в списке.";
+    return;
+  }
+
+  ignoredWords.push(normalized);
+  saveIgnoredWords();
+  renderIgnoredWords();
+  $("ignoredWordInput").value = "";
+  $("ignoredWordStatus").textContent = "Слово «" + normalized + "» добавлено.";
+}
+
+$("addIgnoredWord").addEventListener("click", addIgnoredWord);
+$("ignoredWordInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") addIgnoredWord();
+});
+loadIgnoredWords();
+
+function filterIgnoredWords(text) {
+  if (!ignoredWords.length) return text;
+
+  const escaped = ignoredWords.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp('\\b(?:' + escaped.join('|') + ')\\b', 'gi');
+  return text.replace(pattern, ' ');
+}
+
+// --------------------
 // Фильтрация ников в тексте сообщения
 // --------------------
 
@@ -921,6 +1083,7 @@ function cleanMessage(text) {
   text = filterEmojis(text);
   text = filterEnglishWords(text);
   text = filterRepeatedWords(text);
+  text = filterIgnoredWords(text);
 
   return text.replace(/\s+/g, " ").trim();
 }
@@ -1179,6 +1342,26 @@ function testVoice() {
 }
 
 // --------------------
+// Сворачиваемые секции
+// --------------------
+
+function initCollapsibles() {
+  document.querySelectorAll('.collapsible').forEach(section => {
+    const header = section.querySelector('.collapsible-header');
+    const content = section.querySelector('.collapsible-content');
+    if (!header || !content) return;
+
+    section.classList.add('collapsed');
+    content.style.display = 'none';
+
+    header.addEventListener('click', () => {
+      const collapsed = section.classList.toggle('collapsed');
+      content.style.display = collapsed ? 'none' : '';
+    });
+  });
+}
+
+// --------------------
 // Кнопки
 // --------------------
 
@@ -1218,6 +1401,7 @@ window.addEventListener("TwitchTTSGlobalMouseAction", () => {
 
 window.addEventListener("load", () => {
   loadVoices();
+  initCollapsibles();
 
   // Автоматически подключаемся к ganstfeveral
   setTimeout(connect, 1000);
