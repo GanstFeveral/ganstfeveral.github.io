@@ -48,7 +48,7 @@ button:hover { filter: brightness(1.15); }
 
 .top-buttons {
   display: grid;
-  grid-template-columns: 1fr minmax(130px, 190px) 1fr;
+  grid-template-columns: 1.6fr minmax(90px, 140px) 1.6fr;
   gap: 8px;
   align-items: center;
 }
@@ -65,6 +65,7 @@ button:hover { filter: brightness(1.15); }
   transition-duration: 0s;
 }
 
+/* Пока звук выключен, SKIP остаётся в том же красном цвете, что и mute. */
 #skip.muted,
 #skip.muted.skip-flash {
   background: #8f3038;
@@ -83,12 +84,6 @@ button:hover { filter: brightness(1.15); }
 
 #mute.muted {
   background: #8f3038;
-  animation: mute-pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes mute-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 55, 65, 0); }
-  50% { box-shadow: 0 0 13px 5px rgba(220, 55, 65, .48); }
 }
 
 .quick-controls {
@@ -270,7 +265,7 @@ select {
 @media (max-width: 420px) {
   .nickname-editor { grid-template-columns: 1fr 1fr; }
   .nickname-editor button { grid-column: 1 / -1; }
-  .top-buttons { grid-template-columns: 1fr minmax(110px, 1fr) 1fr; }
+  .top-buttons { grid-template-columns: 1.4fr minmax(80px, 1fr) 1.4fr; }
   .top-toggle { font-size: 10.5px; }
 }
 </style>
@@ -282,7 +277,7 @@ select {
   <button id="skip">SKIP</button>
   <div class="toggle top-toggle">
     <input type="checkbox" id="enableCustomNicknamePronunciations" checked>
-    <label for="enableCustomNicknamePronunciations">Зачитывать добавленные варианты ников</label>
+    <label for="enableCustomNicknamePronunciations">НИКИ</label>
   </div>
   <button id="mute" aria-label="Выключить звук" title="Выключить звук">🔊</button>
 </div>
@@ -308,23 +303,10 @@ select {
 </div>
 
 <div class="panel">
-  <h3>Подключение</h3>
-  <div><b>Канал:</b> ganstfeveral</div>
-  <div id="status">Подключение...</div>
-  <div class="bottom-buttons">
-    <button id="connect">Переподключить</button>
-    <button id="disconnect" class="danger">Отключиться</button>
-  </div>
-</div>
-
-<div class="panel">
-  <h3>Фильтры</h3>
 
   <div class="collapsible">
     <h3 class="collapsible-header">Варианты озвучивания ников <span class="arrow">▼</span></h3>
     <div class="collapsible-content">
-      <p class="small">Укажи ник Twitch и вариант, который должен произносить синтезатор. Если для ника нет отдельного варианта, используется стандартное чтение с учётом настроек озвучивания ников ниже. Кнопка «Сбросить» удаляет пользовательский вариант.</p>
-      <p class="small">Если выключить эту настройку, добавленные варианты временно перестанут использоваться, но останутся в списке. Их можно будет снова включить в любой момент.</p>
       <div class="nickname-editor">
         <input id="nicknameInput" type="text" maxlength="25" placeholder="Ник в Twitch" autocomplete="off">
         <input id="nicknamePronunciation" type="text" maxlength="60" placeholder="Как произносить" autocomplete="off">
@@ -339,7 +321,6 @@ select {
   <div class="collapsible">
     <h3 class="collapsible-header">Игнорируемые пользователи <span class="arrow">▼</span></h3>
     <div class="collapsible-content">
-      <p class="small">Добавь Twitch-ники, сообщения которых не должны попадать в озвучивание. Их сообщения останутся видны в истории, но произноситься не будут.</p>
       <div class="nickname-editor" style="grid-template-columns:minmax(0,1fr) auto">
         <input id="ignoredNicknameInput" type="text" maxlength="25" placeholder="Ник Twitch" autocomplete="off">
         <button id="addIgnoredNickname" type="button">Добавить</button>
@@ -352,7 +333,6 @@ select {
   <div class="collapsible">
     <h3 class="collapsible-header">Игнорируемые слова <span class="arrow">▼</span></h3>
     <div class="collapsible-content">
-      <p class="small">Добавь любые слова, которые не должны озвучиваться в сообщениях. При совпадении они будут удалены из текста перед произношением.</p>
       <div class="nickname-editor" style="grid-template-columns:minmax(0,1fr) auto">
         <input id="ignoredWordInput" type="text" maxlength="50" placeholder="Слово" autocomplete="off">
         <button id="addIgnoredWord" type="button">Добавить</button>
@@ -362,52 +342,49 @@ select {
     </div>
   </div>
 
-  <div class="toggle">
-    <input type="checkbox" id="filterEmoji">
-    <label for="filterEmoji">Не зачитывать эмодзи и смайлики</label>
+  <div class="collapsible">
+    <h3 class="collapsible-header">Настройки фильтров <span class="arrow">▼</span></h3>
+    <div class="collapsible-content">
+      <div class="toggle">
+        <input type="checkbox" id="filterEmoji">
+        <label for="filterEmoji">Не зачитывать эмодзи и смайлики</label>
+      </div>
+
+      <div class="toggle">
+        <input type="checkbox" id="readSpecialNames">
+        <label for="readSpecialNames">
+          Зачитывать ники с цифрами и _
+        </label>
+      </div>
+
+      <div class="toggle">
+        <input type="checkbox" id="readCleanNames">
+        <label for="readCleanNames">
+          Зачитывать ники без цифр и _
+        </label>
+      </div>
+
+      <div class="toggle">
+        <input type="checkbox" id="replaceLinks" checked>
+        <label for="replaceLinks">Зачитывать ссылки как «ссылка»</label>
+      </div>
+
+      <div class="toggle">
+        <input type="checkbox" id="readLinksFully">
+        <label for="readLinksFully">Зачитывать ссылки полностью</label>
+      </div>
+
+      <div class="toggle">
+        <input type="checkbox" id="filterEnglishWords">
+        <label for="filterEnglishWords">Не зачитывать английские слова</label>
+      </div>
+
+      <div class="toggle">
+        <input type="checkbox" id="antiSpam" checked>
+        <label for="antiSpam">Антиспам смайликами</label>
+      </div>
+    </div>
   </div>
-
-  <div class="toggle">
-    <input type="checkbox" id="readSpecialNames">
-    <label for="readSpecialNames">
-      Зачитывать ники с цифрами и _
-    </label>
-  </div>
-
-  <div class="toggle">
-    <input type="checkbox" id="readCleanNames">
-    <label for="readCleanNames">
-      Зачитывать ники без цифр и _
-    </label>
-  </div>
-
-  <div class="toggle">
-    <input type="checkbox" id="replaceLinks" checked>
-    <label for="replaceLinks">Зачитывать ссылки как «ссылка»</label>
-  </div>
-
-  <div class="toggle">
-    <input type="checkbox" id="readLinksFully">
-    <label for="readLinksFully">Зачитывать ссылки полностью</label>
-  </div>
-
-  <div class="toggle">
-    <input type="checkbox" id="filterEnglishWords">
-    <label for="filterEnglishWords">Не зачитывать английские слова</label>
-  </div>
-
-  <div class="toggle">
-    <input type="checkbox" id="antiSpam">
-    <label for="antiSpam">Антиспам: если слово повторяется больше 5 раз подряд, оставить первые 5</label>
-  </div>
-
-  <p class="small">Если снять галочку «Зачитывать ссылки как “ссылка”», можно отдельно включить «Зачитывать ссылки полностью». Если оба флажка выключены, ссылки не зачитываются.</p>
-
-  <p class="small">
-    Настройки ников независимы. Если включены обе,
-    зачитываются все упоминания. Если обе выключены,
-    упоминаемые ники удаляются.
-  </p>
 </div>
 
 <div class="panel">
@@ -431,6 +408,16 @@ select {
 <div class="panel">
   <h3>История сообщений</h3>
   <div id="log"></div>
+</div>
+
+<div class="panel">
+  <h3>Подключение</h3>
+  <div><b>Канал:</b> ganstfeveral</div>
+  <div id="status">Подключение...</div>
+  <div class="bottom-buttons">
+    <button id="connect">Переподключить</button>
+    <button id="disconnect" class="danger">Отключиться</button>
+  </div>
 </div>
 
 <script>
@@ -511,6 +498,7 @@ function toggleMute() {
     $("volume").value = 0;
     muted = true;
 
+    // Выключение звука также пропускает текущее сообщение.
     triggerSkip();
     $("skip").classList.add("muted");
 
@@ -536,6 +524,9 @@ function toggleMute() {
   }
 }
 
+// Два режима чтения ссылок взаимоисключающие только при включении одного из них.
+// Снятие галочки «ссылка» НЕ отключает и НЕ скрывает возможность читать URL полностью.
+// Если обе галочки сняты, ссылки не зачитываются.
 $("replaceLinks").addEventListener("change", () => {
   if ($("replaceLinks").checked) $("readLinksFully").checked = false;
 });
@@ -549,9 +540,12 @@ $("readLinksFully").addEventListener("change", () => {
 // --------------------
 
 function filterLinks(text) {
+  // Поддерживаем ссылки с протоколом, www и обычные домены
+  // (например, twitch.tv/channel или example.com/page).
   const urlPattern = /(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})(?:\/[^\s<>"']*)?/gi;
 
   return text.replace(urlPattern, (url) => {
+    // Не включаем завершающую пунктуацию в саму ссылку.
     const trailingMatch = url.match(/[.,!?;:)]*$/);
     const trailing = trailingMatch ? trailingMatch[0] : "";
     const cleanUrl = trailing ? url.slice(0, -trailing.length) : url;
@@ -715,24 +709,31 @@ $("nicknameInput").addEventListener("keydown", event => {
 });
 loadNicknamePronunciations();
 
+// Включение/отключение пользовательских вариантов произношения ников.
+// Сами варианты сохраняются, даже когда переключатель выключен.
 const CUSTOM_NICKNAME_PRONUNCIATIONS_ENABLED_KEY = "twitchTtsCustomNicknamePronunciationsEnabled";
 try {
   const savedCustomNicknameState = localStorage.getItem(CUSTOM_NICKNAME_PRONUNCIATIONS_ENABLED_KEY);
   if (savedCustomNicknameState !== null) {
     $("enableCustomNicknamePronunciations").checked = savedCustomNicknameState !== "false";
   }
-} catch (error) {}
+} catch (error) {
+  // При недоступном localStorage оставляем включённое значение по умолчанию.
+}
 $("enableCustomNicknamePronunciations").addEventListener("change", () => {
   try {
     localStorage.setItem(
       CUSTOM_NICKNAME_PRONUNCIATIONS_ENABLED_KEY,
       String($("enableCustomNicknamePronunciations").checked)
     );
-  } catch (error) {}
+  } catch (error) {
+    // Переключатель продолжит работать до закрытия/перезагрузки страницы.
+  }
 });
 
 // --------------------
 // Список пользователей, сообщения которых не озвучиваются
+// (с индивидуальным mute, громкостью и скоростью)
 // --------------------
 
 const IGNORED_NICKNAMES_STORAGE_KEY = "twitchTtsIgnoredNicknames";
@@ -742,9 +743,23 @@ function loadIgnoredNicknames() {
   try {
     const saved = JSON.parse(localStorage.getItem(IGNORED_NICKNAMES_STORAGE_KEY) || "[]");
     if (Array.isArray(saved)) {
-      ignoredNicknames = [...new Set(saved
-        .filter(nick => typeof nick === "string" && /^[a-zA-Z0-9_]{1,25}$/.test(nick))
-        .map(nick => nick.toLowerCase()))];
+      const seen = new Set();
+      ignoredNicknames = saved.map(item => {
+        let nick, muted = true, volume = 0.6, rate = 3;
+        if (typeof item === "string" && /^[a-zA-Z0-9_]{1,25}$/.test(item)) {
+          nick = item.toLowerCase();
+        } else if (item && typeof item === "object" && typeof item.nick === "string" && /^[a-zA-Z0-9_]{1,25}$/.test(item.nick)) {
+          nick = item.nick.toLowerCase();
+          muted = !!item.muted;
+          volume = Math.max(0, Math.min(1, Number(item.volume) || 0.6));
+          rate = Math.max(0.5, Math.min(10, Number(item.rate) || 3));
+        } else {
+          return null;
+        }
+        if (seen.has(nick)) return null;
+        seen.add(nick);
+        return { nick, muted, volume, rate };
+      }).filter(Boolean);
     }
   } catch (error) {
     ignoredNicknames = [];
@@ -773,7 +788,8 @@ function renderIgnoredNicknames() {
     return;
   }
 
-  [...ignoredNicknames].sort((a, b) => a.localeCompare(b)).forEach(nick => {
+  [...ignoredNicknames].sort((a, b) => a.nick.localeCompare(b.nick)).forEach(user => {
+    const nick = user.nick;
     const row = document.createElement("div");
     row.className = "nickname-row";
 
@@ -781,22 +797,76 @@ function renderIgnoredNicknames() {
     label.className = "nickname-row-text";
     label.textContent = nick;
 
+    const controls = document.createElement("div");
+    controls.style.display = "flex";
+    controls.style.flexWrap = "wrap";
+    controls.style.gap = "6px";
+    controls.style.alignItems = "center";
+
+    // Volume
+    const volLabel = document.createElement("span");
+    volLabel.textContent = "Г:";
+    volLabel.style.fontSize = "11px";
+    volLabel.style.color = "#aaa";
+    const volInput = document.createElement("input");
+    volInput.type = "range";
+    volInput.min = "0";
+    volInput.max = "1";
+    volInput.step = "0.05";
+    volInput.value = user.volume;
+    volInput.style.width = "55px";
+    volInput.title = "Громкость для этого ника (0–100%)";
+    volInput.addEventListener("input", () => {
+      user.volume = Number(volInput.value);
+      saveIgnoredNicknames();
+    });
+
+    // Rate
+    const rateLabel = document.createElement("span");
+    rateLabel.textContent = "С:";
+    rateLabel.style.fontSize = "11px";
+    rateLabel.style.color = "#aaa";
+    const rateInput = document.createElement("input");
+    rateInput.type = "range";
+    rateInput.min = "0.5";
+    rateInput.max = "10";
+    rateInput.step = "0.1";
+    rateInput.value = user.rate;
+    rateInput.style.width = "65px";
+    rateInput.title = "Скорость для этого ника (0.5×–10×)";
+    rateInput.addEventListener("input", () => {
+      user.rate = Number(rateInput.value);
+      saveIgnoredNicknames();
+    });
+
+    // Sound toggle (checked = sound on)
+    const soundToggle = document.createElement("input");
+    soundToggle.type = "checkbox";
+    soundToggle.checked = !user.muted;
+    soundToggle.title = "Включить/выключить звук для этого ника";
+    soundToggle.style.accentColor = "#a970ff";
+    soundToggle.style.width = "16px";
+    soundToggle.style.height = "16px";
+    soundToggle.addEventListener("change", () => {
+      user.muted = !soundToggle.checked;
+      saveIgnoredNicknames();
+    });
+
+    // Delete
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "reset-nickname";
     remove.textContent = "Удалить";
-    remove.title = "Убрать ник из списка игнорирования";
+    remove.title = "Убрать ник из списка";
     remove.addEventListener("click", () => {
-      ignoredNicknames = ignoredNicknames.filter(item => item !== nick);
+      ignoredNicknames = ignoredNicknames.filter(item => item.nick !== nick);
       saveIgnoredNicknames();
       renderIgnoredNicknames();
       $("ignoredNicknameStatus").textContent = "Пользователь " + nick + " удалён из списка.";
     });
 
-    const actions = document.createElement("div");
-    actions.className = "nickname-row-actions";
-    actions.appendChild(remove);
-    row.append(label, actions);
+    controls.append(volLabel, volInput, rateLabel, rateInput, soundToggle, remove);
+    row.append(label, controls);
     list.appendChild(row);
   });
 }
@@ -809,16 +879,21 @@ function addIgnoredNickname() {
   }
 
   const normalizedNick = nick.toLowerCase();
-  if (ignoredNicknames.includes(normalizedNick)) {
+  if (ignoredNicknames.some(u => u.nick === normalizedNick)) {
     $("ignoredNicknameStatus").textContent = "Этот пользователь уже есть в списке.";
     return;
   }
 
-  ignoredNicknames.push(normalizedNick);
+  ignoredNicknames.push({
+    nick: normalizedNick,
+    muted: true,
+    volume: 0.6,
+    rate: 3
+  });
   saveIgnoredNicknames();
   renderIgnoredNicknames();
   $("ignoredNicknameInput").value = "";
-  $("ignoredNicknameStatus").textContent = "Пользователь " + normalizedNick + " добавлен в список.";
+  $("ignoredNicknameStatus").textContent = "Пользователь " + normalizedNick + " добавлен (звук выключен по умолчанию).";
 }
 
 $("addIgnoredNickname").addEventListener("click", addIgnoredNickname);
@@ -827,8 +902,8 @@ $("ignoredNicknameInput").addEventListener("keydown", event => {
 });
 loadIgnoredNicknames();
 
-function isIgnoredNickname(sender) {
-  return ignoredNicknames.includes(sender.toLowerCase());
+function getSpecialUser(sender) {
+  return ignoredNicknames.find(u => u.nick === sender.toLowerCase());
 }
 
 function getSpokenSenderName(sender) {
@@ -836,6 +911,8 @@ function getSpokenSenderName(sender) {
   const hasCustomPronunciation = Object.prototype.hasOwnProperty.call(nicknamePronunciations, normalizedNick);
 
   if (hasCustomPronunciation) {
+    // При выключенном переключателе не произносим этот ник,
+    // но сохраняем его пользовательский вариант для последующего включения.
     return $("enableCustomNicknamePronunciations").checked
       ? nicknamePronunciations[normalizedNick]
       : "";
@@ -948,12 +1025,8 @@ function filterIgnoredWords(text) {
   if (!ignoredWords.length) return text;
 
   const escaped = ignoredWords.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  // Unicode-aware whole word matching (работает с русскими буквами)
-  const pattern = new RegExp(
-    '(^|[^\\p{L}\\p{N}_])(?:' + escaped.join('|') + ')(?=[^\\p{L}\\p{N}_]|$)',
-    'giu'
-  );
-  return text.replace(pattern, '$1 ');
+  const pattern = new RegExp('\\b(?:' + escaped.join('|') + ')\\b', 'gi');
+  return text.replace(pattern, ' ');
 }
 
 // --------------------
@@ -961,18 +1034,24 @@ function filterIgnoredWords(text) {
 // --------------------
 
 function filterNames(text) {
+
+  // Ищем упоминания вида @Username, @User_123 и т.д.
+  // Поддерживаем пробелы и распространённую пунктуацию.
+
   const mentionPattern =
     /(^|[\s([{])@([a-zA-Z0-9_]{1,25})(?=$|[\s.,!?;:)\]}])/g;
 
   return text.replace(
     mentionPattern,
     (full, prefix, username) => {
+
       const hasSpecialCharacters = /[0-9_]/.test(username);
 
       if (hasSpecialCharacters) {
         if ($("readSpecialNames").checked) {
           return prefix + username;
         }
+
         return prefix;
       }
 
@@ -992,6 +1071,7 @@ function filterNames(text) {
 function filterEmojis(text) {
   if (!$("filterEmoji").checked) return text;
 
+  // Убираем Unicode-эмодзи
   try {
     text = text.replace(
       /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\uFE0F|\u200D|\u20E3|\p{Emoji_Modifier})+/gu,
@@ -1004,6 +1084,7 @@ function filterEmojis(text) {
     );
   }
 
+  // Убираем текстовые смайлики
   text = text.replace(
     /(?:[:;=8xX][-^']?[)(/DPpOo]+|<3|\^_\^|T_T|;-?\))/gi,
     " "
@@ -1015,6 +1096,7 @@ function filterEmojis(text) {
 function filterEnglishWords(text) {
   if (!$("filterEnglishWords").checked) return text;
 
+  // Не трогаем URL, если пользователь выбрал их полное чтение.
   const urlPattern = /(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]{2,})(?:\/[^\s<>"']*)?/gi;
   const urlRanges = [...text.matchAll(urlPattern)].map(m => [m.index, m.index + m[0].length]);
 
@@ -1027,6 +1109,8 @@ function filterEnglishWords(text) {
 function filterRepeatedWords(text) {
   if (!$("antiSpam").checked) return text;
 
+  // Если слово повторяется подряд больше пяти раз, оставляем первые пять.
+  // Сравнение не зависит от регистра; пунктуация между словами сохраняется.
   const matches = [...text.matchAll(/[\p{L}\p{N}_]+/gu)];
   const removeRanges = [];
 
@@ -1039,6 +1123,7 @@ function filterRepeatedWords(text) {
       end++;
     }
 
+    // Пятый и последующие повторы в серии удаляем.
     for (let j = i + 5; j < end; j++) {
       removeRanges.push([matches[j].index, matches[j].index + matches[j][0].length]);
     }
@@ -1085,21 +1170,24 @@ function addLog(text) {
 // Очередь озвучивания
 // --------------------
 
-function enqueue(text) {
+function enqueue(text, options = {}) {
   if (!text.trim()) return;
 
+  // Ограничиваем очередь, чтобы она не росла бесконечно
   if (queue.length >= 100) {
     queue.shift();
   }
 
-  queue.push(text);
+  queue.push({ text, options });
   processQueue();
 }
 
 function processQueue() {
   if (speaking || queue.length === 0) return;
 
-  const text = queue.shift();
+  const item = queue.shift();
+  const text = item.text;
+  const opts = item.options || {};
 
   speaking = true;
 
@@ -1109,8 +1197,8 @@ function processQueue() {
 
   const utterance = new SpeechSynthesisUtterance(text);
 
-  utterance.rate = Number($("rate").value);
-  utterance.volume = Number($("volume").value);
+  utterance.rate = opts.rate != null ? opts.rate : Number($("rate").value);
+  utterance.volume = muted ? 0 : (opts.volume != null ? opts.volume : Number($("volume").value));
 
   const selectedVoice = voices[Number($("voice").value)];
 
@@ -1142,6 +1230,9 @@ function processQueue() {
 // --------------------
 
 function skipMessage() {
+
+  // Если сейчас ничего не произносится,
+  // удаляем первое ожидающее сообщение.
   if (!speaking) {
     queue.shift();
     processQueue();
@@ -1165,6 +1256,7 @@ function triggerSkip() {
   button.classList.add("skip-flash");
   skipMessage();
 
+  // Возвращаем синий цвет плавно после короткой красной вспышки.
   clearTimeout(triggerSkip.flashTimer);
   triggerSkip.flashTimer = setTimeout(() => {
     button.classList.remove("skip-flash");
@@ -1205,9 +1297,11 @@ function connect() {
   };
 
   socket.onmessage = event => {
+
     const lines = event.data.split("\r\n");
 
     lines.forEach(line => {
+
       if (line.startsWith("PING")) {
         if (socket && socket.readyState === WebSocket.OPEN) {
           socket.send("PONG :tmi.twitch.tv");
@@ -1221,6 +1315,8 @@ function connect() {
         return;
       }
 
+      // Поддерживаем IRC-сообщения как с тегами,
+      // так и без тегов.
       const match = line.match(
         /^(?:@[^ ]+ )?:([^! ]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/
       );
@@ -1229,8 +1325,19 @@ function connect() {
         const sender = match[1];
         const original = match[2];
 
-        if (isIgnoredNickname(sender)) {
-          addLog(sender + ": [сообщение не озвучивается — пользователь в списке игнорирования]");
+        const specialUser = getSpecialUser(sender);
+        if (specialUser) {
+          if (specialUser.muted) {
+            addLog(sender + ": [не озвучивается — звук для пользователя выключен]");
+            return;
+          }
+          const filtered = cleanMessage(original);
+          addLog(sender + ": " + (filtered || "[пустое после фильтрации]"));
+          if (filtered) {
+            const spokenSender = getSpokenSenderName(sender);
+            const speechText = spokenSender ? spokenSender + ": " + filtered : filtered;
+            enqueue(speechText, { volume: specialUser.volume, rate: specialUser.rate });
+          }
           return;
         }
 
@@ -1338,6 +1445,9 @@ $("skip").onclick = triggerSkip;
 $("mute").onclick = toggleMute;
 $("test").onclick = testVoice;
 
+// Вторая боковая кнопка мыши (обычно Mouse Button 5 / e.button === 4):
+// первое нажатие пропускает сообщение и выключает звук;
+// следующее только возвращает прежнюю громкость.
 function handleSideButtonAction() {
   if (muted) {
     toggleMute();
@@ -1347,12 +1457,14 @@ function handleSideButtonAction() {
   }
 }
 
+// Локальное нажатие боковой кнопки, когда страница активна.
 document.addEventListener("mousedown", event => {
   if (event.button !== 4) return;
   event.preventDefault();
   handleSideButtonAction();
 });
 
+// Команда от глобального расширения Chrome (работает и в фоне).
 window.addEventListener("TwitchTTSGlobalMouseAction", () => {
   handleSideButtonAction();
 });
@@ -1364,6 +1476,8 @@ window.addEventListener("TwitchTTSGlobalMouseAction", () => {
 window.addEventListener("load", () => {
   loadVoices();
   initCollapsibles();
+
+  // Автоматически подключаемся к ganstfeveral
   setTimeout(connect, 1000);
 });
 
